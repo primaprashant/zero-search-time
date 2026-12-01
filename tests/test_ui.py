@@ -48,6 +48,8 @@ def test_renders_without_exceptions():
     assert at.radio(key="role").value == "sales"
     page = html(at)
     assert 'class="zst-logo"' in page and "社内専用" in page
+    assert '<span class="nobr">根拠資料</span>' in page
+    assert '<span class="nobr">画面</span>' in page
     assert "fonts.googleapis.com" not in page
     labels = [b.label for b in at.button]
     assert any("架空商事案件の納期は？" in lbl for lbl in labels)
@@ -59,7 +61,7 @@ def test_kakuu_sales_shows_conflict():
     page = html(at)
     assert "<del>2027/02/15</del>" in page
     assert "<strong>2027/03/01</strong>" in page
-    assert "min-002 · 2026-11-10" in page and "mail-005 · 2026-11-18" in page
+    assert "min-002 / 2026/11/10" in page and "mail-005 / 2026/11/18" in page
     assert 'class="zst-responsehead' in page and "営業権限" in page
     assert "秒で回答" in page and 'class="zst-restricted"' not in page
 

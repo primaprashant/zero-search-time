@@ -185,8 +185,7 @@ if demos:
     demo_area = st.expander(t("try_next", lang), expanded=False) if has_answer else st.container()
     with demo_area:
         if not has_answer:
-            render.md(f'<div class="zst-overline zst-demohead">{render.icon("sparkle", 13)}'
-                      f'{render.esc(t("try_these", lang))}</div>')
+            render.md(f'<h2 class="zst-demohead">{render.esc(t("try_these", lang))}</h2>')
         n_cols = min(len(demos), 5 if has_answer else 3)
         for start in range(0, len(demos), n_cols):
             for col, item in zip(st.columns(n_cols, gap="small"), demos[start:start + n_cols]):
