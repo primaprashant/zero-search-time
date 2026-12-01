@@ -1,0 +1,7 @@
+.env
+.onyx/
+dist/
+cache/*.json
+__pycache__/
+.venv/
+.pytest_cache/

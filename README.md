@@ -1,0 +1,145 @@
+# 「探す時間ゼロ」AI
+
+Ask a question about a (fictional) company's documents and get a cited answer card in seconds:
+conflicts between old and new information, decisions, next actions, who to ask, and role-based restrictions.
+Design: [docs/implementation-plan.md](docs/implementation-plan.md).
+
+## Setup
+
+Needs Python 3.10+ and `make`. Docker is only needed for the optional Onyx backend (step 5).
+
+### 1. Install
+
+```bash
+git clone git@github.com:primaprashant/zero-search-time.git
+cd zero-search-time
+python3 -m venv .venv
+. .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+### 2. Build the document index
+
+`corpus/index.json` is generated, not committed. Build it once, and again after any change under `corpus/`:
+
+```bash
+make ingest                   # = python scripts/build_index.py (+ Onyx sync when SEARCH_BACKEND=onyx)
+```
+
+### 3. Create `.env`
+
+Settings are read from `.env` in the repo root (see [app/config.py](app/config.py)); real environment
+variables override it. `.env` is gitignored: never commit it.
+
+**Offline (no keys, no network)** — local BM25 search and a canned answer card. Enough to try the UI:
+
+```bash
+cat > .env <<'EOF'
+SEARCH_BACKEND=bm25
+LLM_MODE=fake
+AGENT_MODE=single
+CACHE_MODE=off
+EOF
+```
+
+**Real answers with the ai& LLM** — same as above plus your ai& credentials:
+
+```bash
+cat > .env <<'EOF'
+SEARCH_BACKEND=bm25
+LLM_MODE=real
+AIAND_BASE_URL=https://api.aiand.com/v1
+AIAND_API_KEY=<your ai& API key>
+AIAND_MODEL=deepseek-ai/deepseek-v4.1-flash-1017
+AGENT_MODE=single
+AGENT_MAX_STEPS=4
+CACHE_MODE=off
+EOF
+```
+
+All variables:
+
+| Env var | Default | Values | Meaning |
+|---|---|---|---|
+| `SEARCH_BACKEND` | `stub` | `stub` \| `bm25` \| `onyx` | canned hits / local BM25 over `corpus/` / Onyx server |
+| `LLM_MODE` | `fake` | `fake` \| `real` | canned card / ai& LLM |
+| `AIAND_BASE_URL` | – | URL ending in `/v1` | ai& OpenAI-compatible endpoint (`LLM_MODE=real`) |
+| `AIAND_API_KEY` | – | secret | ai& API key (`LLM_MODE=real`) |
+| `AIAND_MODEL` | – | model id | ai& chat model (`LLM_MODE=real`) |
+| `AGENT_MODE` | `single` | `single` \| `agent` | one search + card / tool loop with a search trail |
+| `AGENT_MAX_STEPS` | `4` | integer | max tool calls in `agent` mode |
+| `CACHE_MODE` | `off` | `off` \| `write` \| `read` | see "Demo cache" |
+| `ONYX_API_URL` | `http://localhost:3000/api` | URL | Onyx API (`SEARCH_BACKEND=onyx`) |
+| `ONYX_API_TOKEN` | – | `onyx_pat_…` | Onyx personal access token, scope `read:search`; used by the app |
+| `ONYX_ADMIN_TOKEN` | – | `onyx_pat_…` | unscoped admin token; used only by `scripts/sync_onyx.py` |
+| `ONYX_SEARCH_PATH` | `auto` | `auto` \| `/search` \| `/search/raw` | which Onyx search endpoint to call |
+
+### 4. Run
+
+```bash
+streamlit run app/ui/streamlit_app.py
+```
+
+Opens at <http://localhost:8501>. To override `.env` for one run:
+`LLM_MODE=fake SEARCH_BACKEND=stub streamlit run app/ui/streamlit_app.py`.
+
+### 5. Optional: Onyx search backend
+
+Needs Docker Desktop or OrbStack with at least 12 GB (better 16 GB) of memory and ~30 GB of free disk.
+
+```bash
+scripts/onyx_setup.sh         # clones Onyx v5.1.4 into .onyx/, pulls and starts it (first pull takes 15+ min)
+```
+
+Then, in the browser at <http://localhost:3000> (details in [docs/implementation-plan.md §2](docs/implementation-plan.md)):
+
+1. Create the first user (it becomes the admin).
+2. **Admin → Language Models**: add an OpenAI-compatible provider with the `AIAND_*` values above and make it the default.
+3. **Admin → Chat Preferences**: turn off "Auto-detect filters".
+4. **User settings → Access tokens**: create one token with scope `read:search` (`ONYX_API_TOKEN`) and one
+   without a scope (`ONYX_ADMIN_TOKEN`).
+
+Add them to `.env`, upload the corpus and check that search works:
+
+```bash
+cat >> .env <<'EOF'
+SEARCH_BACKEND=onyx
+ONYX_API_URL=http://localhost:3000/api
+ONYX_API_TOKEN=<read:search token>
+ONYX_ADMIN_TOKEN=<unscoped admin token>
+ONYX_SEARCH_PATH=auto
+EOF
+make ingest                   # now also uploads every doc to Onyx
+make onyx-smoke               # prints top hits and checks company isolation
+```
+
+(The appended `SEARCH_BACKEND=onyx` overrides the earlier `bm25` line: the last value in `.env` wins.
+Delete the old line to keep the file tidy.) Teammates can point
+`ONYX_API_URL` at `http://<onyx-host-LAN-IP>:3000/api` instead of running their own Onyx.
+
+After adding or editing docs in `corpus/<company>/`: `make ingest`, or the **再インデックス** button in the sidebar
+(collapsed by default; open it with the `>` at the top left — it also shows the search/LLM/cache modes).
+
+## Demo (plan §8)
+
+Pick 架空商事 + 営業 in the top bar and click the demo cards in order: Q1 納期 (conflict card) → Q2 電源要件
+(click the spec chip to see the highlighted quote) → Q3 決定事項 → Q4 保守契約 (who to ask) → Q5 値引き率
+(switches to 技術, restricted banner). Then switch the company to 見本工業 and click 「納期は？」.
+
+### Demo cache
+
+```bash
+python scripts/warm_cache.py                  # all demo questions, or: --ids Q1 Q2 Q3 Q4 Q5 M1
+CACHE_MODE=read streamlit run app/ui/streamlit_app.py
+```
+
+`warm_cache.py` answers each question in `eval/questions.yaml` live with its own company/role and stores it in
+`cache/answers.json`. With `CACHE_MODE=read` those questions come back instantly with a 「キャッシュ」 badge and the
+original answer time; anything else is answered live. The file is gitignored; at the freeze commit it with
+`git add -f cache/answers.json`.
+
+## Tests
+
+```bash
+pytest -q
+```

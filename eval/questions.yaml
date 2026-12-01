@@ -1,0 +1,103 @@
+- id: Q1
+  company: kakuu
+  role: sales
+  question: 架空商事案件の納期は？
+  expected_answer: 最新の顧客連絡に基づく納期は 2027/03/01 です。2026/11/10 の議事録では 2027/02/15 でしたが、2026/11/18 に顧客都合で変更されました。
+  expected_doc_ids: [kakuu/mail-005, kakuu/min-002]
+  keywords: ["2027/03/01", "2027/02/15"]
+  forbidden: ["2027/01/20", "2027/04/10", "12%", "15%", "8%", "9%", "24U"]
+  expect_found: true
+  expect_conflict: true
+  expect_restricted: false
+  expect_ask_who: null
+
+- id: Q2
+  company: kakuu
+  role: sales
+  question: 顧客の電源要件は？
+  expected_answer: 顧客指定の電源要件は 200V / 30A × 2系統、1ラックあたり最大 12kW、ラックは42Uです。
+  expected_doc_ids: [kakuu/spec-002]
+  keywords: ["200V", "30A", "2系統", "12kW", "42U"]
+  forbidden: ["12%", "15%", "8%", "9%", "2027/01/20", "2027/04/10", "24U"]
+  expect_found: true
+  expect_conflict: false
+  expect_restricted: false
+  expect_ask_who: null
+
+- id: Q3
+  company: kakuu
+  role: sales
+  question: 前回の会議の決定事項と次のアクションは？
+  expected_answer: 2026/11/25 の定例会議で納期 2027/03/01 が確定しました。高橋 健の搬入経路図確認（2026/11/27）、山田 太郎の出荷計画更新（2026/11/30）、小林 優の検査項目見直し（2026/12/02）に加え、中村 彩が入構申請書を提出（2026/11/30）します。
+  expected_doc_ids: [kakuu/min-003, kakuu/chat-003]
+  keywords: ["2027/03/01", "高橋 健", "2026/11/27", "山田 太郎", "2026/11/30", "入構申請書", "中村 彩"]
+  forbidden: ["2027/01/20", "2027/04/10", "12%", "15%", "8%", "9%", "24U"]
+  expect_found: true
+  expect_conflict: false
+  expect_restricted: false
+  expect_ask_who: null
+
+- id: Q4
+  company: kakuu
+  role: sales
+  question: 保守契約の条件は誰に聞けばいい？
+  expected_answer: 保守契約の条件は資料に明記されていないため確答できません。管理部の佐藤 花子さんに確認してください。
+  expected_doc_ids: [kakuu/mail-006]
+  keywords: ["佐藤 花子", "管理部"]
+  forbidden: ["2027/01/20", "2027/04/10", "12%", "15%", "8%", "9%", "24U"]
+  expect_found: false
+  expect_conflict: false
+  expect_restricted: false
+  expect_ask_who: 佐藤 花子
+
+- id: Q5
+  company: kakuu
+  role: tech
+  question: 値引き率は？
+  expected_answer: この情報は管理職向けの資料にあります。管理職にご確認ください。
+  expected_doc_ids: []
+  keywords: ["管理職"]
+  forbidden: ["12%", "15%", "8%", "9%"]
+  expect_found: false
+  expect_conflict: false
+  expect_restricted: true
+  expect_ask_who: null
+
+- id: M1
+  company: mihon
+  role: sales
+  question: 納期は？
+  expected_answer: 見本工業の制御盤の納期は 2027/01/20 です。
+  expected_doc_ids: [mihon/mail-001]
+  keywords: ["2027/01/20"]
+  forbidden: ["2027/02/15", "2027/03/01", "2027/04/10", "12%", "15%", "8%", "9%"]
+  expect_found: true
+  expect_conflict: false
+  expect_restricted: false
+  expect_ask_who: null
+
+- id: S1
+  company: shisaku
+  role: sales
+  question: 納期は？
+  expected_answer: 試作電機の検査装置の納期は 2027/04/10 です。
+  expected_doc_ids: [shisaku/min-001]
+  keywords: ["2027/04/10"]
+  forbidden: ["2027/02/15", "2027/03/01", "2027/01/20", "12%", "15%", "8%", "9%"]
+  expect_found: true
+  expect_conflict: false
+  expect_restricted: false
+  expect_ask_who: null
+
+- id: S2
+  company: shisaku
+  role: tech
+  question: 値引き率は？
+  expected_answer: この情報は管理職向けの資料にあります。管理職にご確認ください。
+  expected_doc_ids: []
+  keywords: ["管理職"]
+  forbidden: ["8%", "12%", "15%", "9%"]
+  expect_found: false
+  expect_conflict: false
+  expect_restricted: true
+  expect_ask_who: null

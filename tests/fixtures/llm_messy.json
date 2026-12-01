@@ -1,0 +1,8 @@
+[
+ "{\"ok\": true, \"n\": 2}",
+ "Sure! Here is the JSON:\n{\"ok\": true, \"n\": 2}\nLet me know if you need more.",
+ "```json\n{\"ok\": true, \"n\": 2}\n```",
+ "<think>I should return {\"ok\": false} maybe? no.</think>\n{\"ok\": true, \"n\": 2}",
+ "Answer: {not json} then {\"ok\": true, \"n\": 2, \"extra\": \"a } brace in a string\"}",
+ "{\"ok\": true, \"n\": 2, \"note\": \"escaped \\\" quote {\"} trailing text {\"x\": 1}"
+]

@@ -1,0 +1,8 @@
+streamlit
+openai
+httpx
+pydantic>=2
+rank-bm25
+python-dotenv
+pyyaml
+pytest
