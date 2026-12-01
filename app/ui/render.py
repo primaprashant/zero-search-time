@@ -453,6 +453,54 @@ CSS = """
 @media (prefers-contrast:more) {
   :root {--line:#b9afb8; --line2:#8d828c; --ink3:#544c55;}
 }
+
+/* ---------- follow-up chat ---------- */
+.st-key-zchat {background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg);
+  box-shadow:var(--shadow-lg); padding:1.1rem 1.25rem 1rem; margin-top:1.5rem; gap:.6rem;}
+.zst-chathead {display:flex; align-items:center; gap:.75rem; padding-bottom:.85rem; border-bottom:1px solid var(--line);}
+.zst-chathead .orb {width:38px; height:38px; border-radius:12px; display:grid; place-items:center; flex:none;
+  background:linear-gradient(135deg,var(--accent),#e0679a); color:#fff; box-shadow:0 6px 16px -8px rgba(184,40,94,.7);}
+.zst-chathead .ttl {font-weight:750; font-size:1.02rem; letter-spacing:-.01em; line-height:1.3;}
+.zst-chathead .sub {font-size:.76rem; color:var(--ink3); display:flex; align-items:center; gap:.35rem;}
+.zst-chathead .sub .live {width:7px; height:7px; border-radius:50%; background:var(--new);
+  box-shadow:0 0 0 3px var(--new-soft);}
+.zst-chathead .model {margin-left:auto; font-size:.7rem; font-weight:650; color:var(--accent-ink);
+  background:var(--accent-soft); border:1px solid var(--accent-border); padding:.2rem .6rem; border-radius:999px;}
+.zst-ctxchips {display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.55rem;}
+.zst-ctxchips span {display:inline-flex; align-items:center; gap:.3rem; font-size:.74rem; color:var(--ink2);
+  background:var(--sunken); border:1px solid var(--line); border-radius:999px; padding:.12rem .55rem;}
+.zst-ctxchips .zi {color:var(--accent);}
+.st-key-zchat [data-testid="stChatMessage"] {background:transparent; padding:.35rem 0; gap:.7rem;}
+[class*="st-key-zmsg_user"] [data-testid="stChatMessage"] {flex-direction:row-reverse; justify-content:flex-start;}
+[class*="st-key-zmsg_user"] [data-testid="stChatMessageContent"] {
+  background:var(--accent); color:#fff; border-radius:14px 14px 4px 14px; padding:.6rem 1rem; flex:0 1 auto; height:auto; min-height:0;
+  max-width:78%; margin:0;}
+[class*="st-key-zmsg_user"] p {color:#fff; margin:0 !important; line-height:1.55;}
+[class*="st-key-zmsg_user"] [data-testid="stChatMessageContent"] [data-testid="stMarkdownContainer"] {margin:0; padding:0;}
+[class*="st-key-zmsg_user"] [data-testid="stChatMessageContent"] * {overflow:visible;}
+[class*="st-key-zmsg_user"] [data-testid="stIconMaterial"] {color:#fff;}
+[class*="st-key-zmsg_assistant"] [data-testid="stChatMessageContent"] {
+  background:var(--sunken); border:1px solid var(--line); border-radius:14px 14px 14px 4px; padding:.6rem .95rem;
+  max-width:88%;}
+[class*="st-key-zmsg_user"] [data-testid="stChatMessageAvatarCustom"] {background:var(--ink); color:#fff;}
+[class*="st-key-zmsg_assistant"] [data-testid="stChatMessageAvatarCustom"] {background:var(--accent-soft);
+  color:var(--accent); border:1px solid var(--accent-border);}
+.st-key-zchat_form [data-testid="stTextInputRootElement"] {border:none !important; background:transparent !important;}
+.st-key-zchat_sugg {flex-direction:row; flex-wrap:wrap; gap:.4rem;}
+.st-key-zchat_sugg .stButton button {border-radius:999px; min-height:32px; padding:.15rem .8rem; font-size:.82rem;
+  border:1px solid var(--accent-border); background:var(--surface); color:var(--accent-ink); font-weight:600;}
+.st-key-zchat_sugg .stButton button:hover {background:var(--accent-soft); border-color:var(--accent);}
+.st-key-zchat_sugg [data-testid="stElementContainer"] {width:auto !important;}
+.st-key-zchat_form {border:1px solid var(--line2); border-radius:14px; padding:4px 4px 4px 10px; background:var(--surface);}
+.st-key-zchat_form:focus-within {border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft);}
+.st-key-zchat_form [data-testid="stForm"] {border:none; padding:0;}
+.st-key-zchat_form [data-baseweb="input"], .st-key-zchat_form [data-baseweb="base-input"] {border:none !important;
+  background:transparent !important;}
+.st-key-zchat_form input {height:44px; font-size:.98rem;}
+.st-key-zchat_form [data-testid="stBaseButton-primaryFormSubmit"] {min-height:44px; border-radius:10px;
+  background:var(--accent); border-color:var(--accent); font-weight:700;}
+.st-key-zchat_form [data-testid="stBaseButton-primaryFormSubmit"]:hover {background:var(--accent-ink);
+  border-color:var(--accent-ink);}
 </style>
 """
 
@@ -818,3 +866,82 @@ def response(resp: AnswerResponse, lang: str, nonce: int, draft_fn) -> None:
         sources(resp, lang, nonce)
         trail(resp, lang)
     timing(resp, lang)
+    chat(resp, lang, nonce)
+
+
+# ---------------------------------------------------------------------------- follow-up chat
+_MSG_N = [0]
+
+
+def _bubble(role: str):
+    _MSG_N[0] += 1
+    box = st.container(key=f"zmsg_{role}_{_MSG_N[0]}")
+    return box.chat_message(role, avatar=":material/auto_awesome:" if role == "assistant" else ":material/person:")
+
+
+def chat(resp: AnswerResponse, lang: str, nonce: int) -> None:
+    from app.decision import chat as chat_llm
+
+    ss = st.session_state
+    if ss.get("chat_nonce") != nonce:
+        ss.chat_nonce = nonce
+        ss.chat_seed = chat_llm.seed_messages(resp, lang, data.read_doc)
+        ss.chat_history = []
+    history: list[dict] = ss.chat_history
+    ids = chat_llm._doc_ids(resp)
+
+    with st.container(key="zchat"):
+        chips = "".join(f'<span>{icon("file", 12)}{esc(data.doc_meta(d, resp.hits).get("title") or short_id(d))}</span>'
+                        for d in ids)
+        md(f'<div class="zst-chathead"><div class="orb">{icon("sparkle", 20)}</div><div>'
+           f'<div class="ttl">{esc(t("chat_title", lang))}</div>'
+           f'<div class="sub"><span class="live"></span>{esc(t("chat_sub", lang, n=len(ids)))}</div></div>'
+           f'<span class="model">{esc(chat_llm.model() or "LLM")}</span></div>')
+
+        _MSG_N[0] = 0
+        with _bubble("assistant"):
+            st.markdown(t("chat_intro", lang))
+            if chips:
+                md(f'<div class="zst-ctxchips">{chips}</div>')
+        for m in history:
+            with _bubble(m["role"]):
+                st.markdown(m["content"])
+
+        live = st.container()
+        prompt = None
+        if not history:
+            with st.container(key="zchat_sugg"):
+                for i in (1, 2, 3):
+                    if st.button(t(f"chat_s{i}", lang), key=f"zchat_s{i}_{nonce}"):
+                        prompt = t(f"chat_s{i}", lang)
+
+        with st.container(key="zchat_form"):
+            with st.form(key=f"zchat_f_{nonce}", clear_on_submit=True, border=False):
+                c1, c2 = st.columns([8, 1.3], vertical_alignment="center", gap="small")
+                typed = c1.text_input(t("chat_ph", lang), placeholder=t("chat_ph", lang),
+                                      label_visibility="collapsed")
+                sent = c2.form_submit_button(t("ask", lang), type="primary", icon=":material/send:",
+                                             use_container_width=True)
+            if sent and typed.strip():
+                prompt = typed.strip()
+
+        if prompt:
+            history.append({"role": "user", "content": prompt})
+            with live:
+                with _bubble("user"):
+                    st.markdown(prompt)
+                with _bubble("assistant"):
+                    try:
+                        reply = st.write_stream(chat_llm.stream_reply(ss.chat_seed + history))
+                        history.append({"role": "assistant",
+                                        "content": reply if isinstance(reply, str) else "".join(map(str, reply))})
+                    except Exception as e:  # noqa: BLE001
+                        history.pop()
+                        st.error(t("chat_error", lang, err=f"{type(e).__name__}: {e}"))
+            if history and history[-1]["role"] == "assistant":
+                st.rerun()
+
+        if history and st.button(t("chat_clear", lang), icon=":material/restart_alt:", key=f"zchat_clear_{nonce}",
+                                 type="tertiary"):
+            ss.chat_history = []
+            st.rerun()
