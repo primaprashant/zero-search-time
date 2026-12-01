@@ -50,7 +50,7 @@ SEARCH_BACKEND=bm25
 LLM_MODE=real
 AIAND_BASE_URL=https://api.aiand.com/v1
 AIAND_API_KEY=<your ai& API key>
-AIAND_MODEL=deepseek-ai/deepseek-v4.1-flash-1017
+AIAND_MODEL=openai/gpt-oss-120b
 AGENT_MODE=single
 AGENT_MAX_STEPS=4
 CACHE_MODE=off
@@ -72,7 +72,7 @@ All variables:
 | `ONYX_API_URL` | `http://localhost:3000/api` | URL | Onyx API (`SEARCH_BACKEND=onyx`) |
 | `ONYX_API_TOKEN` | – | `onyx_pat_…` | Onyx personal access token, scope `read:search`; used by the app |
 | `ONYX_ADMIN_TOKEN` | – | `onyx_pat_…` | unscoped admin token; used only by `scripts/sync_onyx.py` |
-| `ONYX_SEARCH_PATH` | `auto` | `auto` \| `/search` \| `/search/raw` | which Onyx search endpoint to call |
+| `ONYX_SEARCH_PATH` | `auto` | `auto` \| `/admin/search` \| `/search` \| `/search/raw` | Onyx search endpoint. `auto` uses `/admin/search` (retrieval only, ~0.1 s); `/search` adds Onyx's own LLM steps (10-25 s) |
 
 ### 4. Run
 
