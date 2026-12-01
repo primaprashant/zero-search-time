@@ -62,7 +62,9 @@ CSS = """
 .zst-td {font-size: 1.02rem; padding-top: .35rem;}
 .zst-doc {white-space: pre-wrap; font-size: .95rem; line-height: 1.7; max-height: 420px; overflow-y: auto;
   background: #fafafa; border: 1px solid #e5e7eb; border-radius: 8px; padding: .7rem .9rem;}
-.zst-doc mark {background: #fde047; color: #111827; padding: 0 .1rem; font-weight: 700;}
+.zst-excerpt {white-space: pre-wrap; font-size: 1.05rem; line-height: 1.7; border-left: 5px solid #facc15;
+  background: #fffbea; padding: .5rem .8rem; margin-bottom: .6rem; border-radius: 6px;}
+.zst-excerpt mark, .zst-doc mark {background: #fde047; color: #111827; padding: 0 .1rem; font-weight: 700;}
 .zst-trail {margin: 0; padding-left: 0; list-style: none; font-size: .95rem;}
 .zst-trail li {display: flex; justify-content: space-between; gap: .6rem; padding: .25rem 0;
   border-bottom: 1px dashed #e5e7eb;}
@@ -158,7 +160,7 @@ def next_actions(resp: AnswerResponse, lang: str, nonce: int, draft_fn) -> None:
     if not actions:
         return
     section("➡️ " + t("next_actions", lang))
-    widths = [5, 2, 2, 2] if draft_fn else [5, 2, 2]
+    widths = [4, 2, 2, 3] if draft_fn else [5, 2, 2]
     head = st.columns(widths, vertical_alignment="bottom")
     for col, key in zip(head, ("col_action", "col_owner", "col_due")):
         col.markdown(f'<div class="zst-th">{esc(t(key, lang))}</div>', unsafe_allow_html=True)
@@ -231,6 +233,8 @@ def doc_viewer(doc_id: str, resp: AnswerResponse, lang: str) -> None:
         body, found = data.highlight(text, quotes)
         if not full:
             st.caption(t("snippet_only", lang))
+        elif found:
+            md(f'<div class="zst-excerpt">{data.excerpt(text, quotes)}</div>')
         md(f'<div class="zst-doc">{body}</div>')
         if quotes and not found:
             st.caption(t("quote_not_found", lang))

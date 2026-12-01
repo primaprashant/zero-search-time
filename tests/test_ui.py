@@ -111,6 +111,18 @@ def test_highlight_escapes_then_marks():
     assert out == "abc" and not found
 
 
+def test_highlight_ignores_whitespace_differences():
+    out, found = data.highlight("件名: 納期\n\n\n本文 <x>", ["件名: 納期\n本文 <x>"])
+    assert found and out == "<mark>件名: 納期\n\n\n本文 &lt;x&gt;</mark>"
+
+
+def test_excerpt_around_quote():
+    text = "あ" * 200 + "納期は 2027/03/01" + "い" * 200
+    ex = data.excerpt(text, ["納期は 2027/03/01"], context=10)
+    assert ex == "…" + "あ" * 10 + "<mark>納期は 2027/03/01</mark>" + "い" * 10 + "…"
+    assert data.excerpt(text, ["ない"]) is None
+
+
 def test_demo_questions_filtered():
     assert {q["id"] for q in data.demo_questions("kakuu")} == {"Q1", "Q2", "Q3", "Q4", "Q5"}
     assert [q["role"] for q in data.demo_questions("mihon")] == ["sales"]

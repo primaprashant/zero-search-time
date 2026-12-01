@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -94,27 +95,54 @@ def read_doc(doc_id: str, hits: dict[str, dict]) -> tuple[str | None, bool]:
     return (snippet, False) if snippet else (None, False)
 
 
-def highlight(text: str, quotes: list[str]) -> tuple[str, bool]:
-    """HTML-escape `text`, then wrap every exact occurrence of each quote in <mark>.
-    Returns (html, any_quote_found)."""
+def quote_spans(text: str, quotes: list[str]) -> list[tuple[int, int]]:
+    """Merged (start, end) spans of every quote in `text`: exact match first, else the same
+    characters with any whitespace in between (search snippets collapse blank lines)."""
     spans: list[tuple[int, int]] = []
     for q in {q for q in quotes if q and q.strip()}:
-        start = text.find(q)
+        start, before = text.find(q), len(spans)
         while start != -1:
             spans.append((start, start + len(q)))
             start = text.find(q, start + len(q))
-    merged: list[list[int]] = []
+        if len(spans) == before:
+            pattern = r"\s*".join(re.escape(c) for c in q if not c.isspace())
+            spans += [m.span() for m in re.finditer(pattern, text)]
+    merged: list[tuple[int, int]] = []
     for s, e in sorted(spans):
         if merged and s <= merged[-1][1]:
-            merged[-1][1] = max(merged[-1][1], e)
+            merged[-1] = (merged[-1][0], max(merged[-1][1], e))
         else:
-            merged.append([s, e])
-    parts, pos = [], 0
-    for s, e in merged:   # escape each piece separately, so <mark> never lands inside an entity
+            merged.append((s, e))
+    return merged
+
+
+def _marked(text: str, spans: list[tuple[int, int]], lo: int = 0, hi: int | None = None) -> str:
+    """HTML of text[lo:hi]; escape each piece separately so <mark> never lands inside an entity."""
+    hi = len(text) if hi is None else hi
+    parts, pos = [], lo
+    for s, e in spans:
+        s, e = max(s, lo), min(e, hi)
+        if s >= e:
+            continue
         parts += [html.escape(text[pos:s]), "<mark>", html.escape(text[s:e]), "</mark>"]
         pos = e
-    parts.append(html.escape(text[pos:]))
-    return "".join(parts), bool(merged)
+    parts.append(html.escape(text[pos:hi]))
+    return "".join(parts)
+
+
+def highlight(text: str, quotes: list[str]) -> tuple[str, bool]:
+    """HTML-escape `text` with every quote wrapped in <mark>. Returns (html, any_quote_found)."""
+    spans = quote_spans(text, quotes)
+    return _marked(text, spans), bool(spans)
+
+
+def excerpt(text: str, quotes: list[str], context: int = 80) -> str | None:
+    """Highlighted HTML around the first quote (± `context` chars), or None if no quote matches."""
+    spans = quote_spans(text, quotes)
+    if not spans:
+        return None
+    lo, hi = max(0, spans[0][0] - context), min(len(text), spans[0][1] + context)
+    return ("…" if lo else "") + _marked(text, spans, lo, hi).strip() + ("…" if hi < len(text) else "")
 
 
 # ---------------------------------------------------------------------------- re-index
