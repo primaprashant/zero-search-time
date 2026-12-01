@@ -92,6 +92,15 @@ CSS = """
 .d1 {animation-delay:.05s} .d2 {animation-delay:.12s} .d3 {animation-delay:.19s} .d4 {animation-delay:.26s}
 .d5 {animation-delay:.33s} .d6 {animation-delay:.40s}
 
+/* ---------- spinners float, so the page never shifts while an answer is computed ---------- */
+.stMain [data-testid="stElementContainer"]:has(> [data-testid="stSpinner"]),
+.stMain [data-testid="stElementContainer"]:has(> .stSpinner) {position:fixed !important; top:14px; left:50%;
+  transform:translateX(-50%); z-index:1000; width:auto !important; margin:0 !important; pointer-events:none;}
+.stMain [data-testid="stSpinner"] {background:var(--surface); border:1px solid var(--accent-border);
+  border-radius:999px; padding:.45rem 1rem; box-shadow:var(--shadow-lg); color:var(--accent-ink); font-weight:600;
+  font-size:.88rem; white-space:nowrap;}
+[data-stale="true"] {opacity:1 !important; transition:none !important;}
+
 /* ---------- top bar ---------- */
 .st-key-topbar {padding:.15rem 0 1.25rem; border-bottom:1px solid var(--line);}
 .zst-brand {display:flex; align-items:center; gap:.75rem; height:100%; min-height:48px;}
