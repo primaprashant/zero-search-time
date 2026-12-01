@@ -66,6 +66,17 @@ LABELS: dict[str, dict[str, str]] = {
     "draft_title":       {"ja": "メール文案: {action}", "en": "Email draft: {action}"},
     "draft_error":       {"ja": "文案を作成できませんでした: {err}", "en": "Could not draft the email: {err}"},
     "ask_who":           {"ja": "誰に聞けばいい？", "en": "Who to ask"},
+    # follow-up chat
+    "chat_title":        {"ja": "この結果についてAIに質問", "en": "Ask follow-up questions"},
+    "chat_sub":          {"ja": "回答と{n}件の資料を読み込み済み", "en": "Answer + {n} documents loaded as context"},
+    "chat_intro":        {"ja": "検索結果と関連資料を読み込みました。この内容について何でも聞いてください。",
+                          "en": "I've loaded the answer and the documents above. Ask me anything about them."},
+    "chat_ph":           {"ja": "フォローアップの質問を入力…", "en": "Ask a follow-up question…"},
+    "chat_clear":        {"ja": "会話をリセット", "en": "Reset chat"},
+    "chat_error":        {"ja": "AIから返信を取得できませんでした: {err}", "en": "Could not get a reply: {err}"},
+    "chat_s1":           {"ja": "要点を3行でまとめて", "en": "Summarize this in 3 bullet points"},
+    "chat_s2":           {"ja": "まだ決まっていないことは？", "en": "What is still undecided?"},
+    "chat_s3":           {"ja": "顧客への説明文を書いて", "en": "Draft a short note to the customer"},
     "unknown":           {"ja": "未定", "en": "TBD"},
     # sources
     "sources":           {"ja": "根拠資料", "en": "Sources"},
