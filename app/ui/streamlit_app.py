@@ -22,7 +22,7 @@ BACKEND_NAMES = {"stub": "Stub", "bm25": "BM25", "onyx": "Onyx"}
 
 ss = st.session_state
 ss.setdefault("lang", "ja")
-st.set_page_config(page_title=t("page_title", ss.lang), page_icon="⚡", layout="wide",
+st.set_page_config(page_title=t("page_title", ss.lang), page_icon=str(render.LOGO_PATH), layout="wide",
                    initial_sidebar_state="collapsed")
 render.md(render.CSS)
 
@@ -131,6 +131,7 @@ with st.container(key="searchbar"):
                      on_change=submit, label_visibility="collapsed")
     b_col.button(t("ask", lang), type="primary", on_click=submit, use_container_width=True, key="ask")
 
+render.search_support(lang)
 if not has_answer:
     render.kb_strip(company_name, role, lang, data.kb_stats(company, role))
 if warning:
@@ -138,17 +139,19 @@ if warning:
 
 current_q = ss.resp.question if ss.resp is not None else None
 if demos:
-    head_cls = "zst-overline zst-demohead" + (" compact" if has_answer else "")
-    render.md(f'<div class="{head_cls}">{render.icon("sparkle", 13)}'
-              f'{render.esc(t("try_next" if has_answer else "try_these", lang))}</div>')
-    n_cols = max(len(demos), 5)
-    offset = 0 if has_answer else (n_cols - len(demos)) // 2     # centre a short list under the hero
-    for col, item in zip(st.columns(n_cols, gap="small")[offset:], demos):
-        with col, st.container(key=f'democard_{item.get("id", item["question"])}'):
-            render.md(render.demo_card(item, lang, compact=has_answer,
-                                       active=item["question"] == current_q and item["role"] == role))
-            st.button(f'{item["question"]}（{role_label(item["role"], lang)}）', key=f'demo_{item.get("id")}',
-                      on_click=ask_demo, args=(item,), use_container_width=True)
+    demo_area = st.expander(t("try_next", lang), expanded=False) if has_answer else st.container()
+    with demo_area:
+        if not has_answer:
+            render.md(f'<div class="zst-overline zst-demohead">{render.icon("sparkle", 13)}'
+                      f'{render.esc(t("try_these", lang))}</div>')
+        n_cols = min(len(demos), 5 if has_answer else 3)
+        for start in range(0, len(demos), n_cols):
+            for col, item in zip(st.columns(n_cols, gap="small"), demos[start:start + n_cols]):
+                with col, st.container(key=f'democard_{item.get("id", item["question"])}'):
+                    render.md(render.demo_card(item, lang, compact=has_answer,
+                                               active=item["question"] == current_q and item["role"] == role))
+                    st.button(f'{item["question"]}（{role_label(item["role"], lang)}）', key=f'demo_{item.get("id")}',
+                              on_click=ask_demo, args=(item,), use_container_width=True)
 elif not has_answer:
     st.caption(t("no_demo_questions", lang))
 
