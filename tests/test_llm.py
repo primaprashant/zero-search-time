@@ -52,6 +52,7 @@ class FakeClient:
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
     def _create(self, **kw):
+        kw = {**kw, "messages": [dict(m) for m in kw.get("messages", [])]}   # snapshot: callers mutate
         self.calls.append(kw)
         if not self.script:
             raise AssertionError("FakeClient: no scripted reply left")
@@ -176,3 +177,32 @@ def test_fake_mode_no_network(monkeypatch):
     with pytest.raises(llm.LLMError):
         llm.client()
     assert llm._client is None
+
+
+# ---------------------------------------------------------------------------- reasoning_effort
+def test_reasoning_effort_sent(use_real_llm):
+    fc = use_real_llm(['{"ok": true}'])
+    llm.chat_json([{"role": "user", "content": "q"}], Ok, effort="none")
+    assert fc.calls[0]["reasoning_effort"] == "none" and llm.state["reasoning"] is True
+
+
+def test_reasoning_effort_rejected_then_dropped(use_real_llm):
+    fc = use_real_llm([api_error(openai.BadRequestError, 400), "hello", "again"])
+    assert llm.chat_text([{"role": "user", "content": "q"}], effort="none") == "hello"
+    assert "reasoning_effort" not in fc.calls[1] and llm.state["reasoning"] is False
+    assert llm.chat_text([{"role": "user", "content": "q"}], effort="none") == "again"
+    assert "reasoning_effort" not in fc.calls[2] and len(fc.calls) == 3
+
+
+def test_reasoning_and_json_mode_both_rejected(use_real_llm):
+    bad = api_error(openai.BadRequestError, 400)
+    fc = use_real_llm([bad, bad, '{"ok": true}'])
+    assert llm.chat_json([{"role": "user", "content": "q"}], Ok, effort="none").ok
+    assert llm.state["json_mode"] is False and llm.state["reasoning"] is True
+    assert fc.calls[2]["reasoning_effort"] == "none" and "response_format" not in fc.calls[2]
+
+
+def test_no_max_tokens_on_text(use_real_llm):
+    fc = use_real_llm(["x"])
+    llm.chat_text([{"role": "user", "content": "q"}])
+    assert "max_tokens" not in fc.calls[0]

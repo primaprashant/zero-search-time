@@ -18,6 +18,8 @@ log = logging.getLogger(__name__)
 
 EVIDENCE_MAX_CHARS = 8000
 MIN_DOC_CHARS = 120          # don't add a doc if less than this fits in the budget
+CARD_EFFORT: str | None = None   # reasoning_effort for the card call (None = model default)
+DRAFT_EFFORT: str | None = "none"
 WEAK_OVERLAP = 0.3           # top hits sharing < 30% of the question's terms = weak evidence
 _CORPUS = Path(__file__).resolve().parents[2] / "corpus"
 
@@ -191,7 +193,7 @@ def make_card(question: str, company: Company, role: Role, lang: str,
     persons = people(company) if (asks_who(question) or is_weak(question, hits)) else None
     try:
         card = llm.chat_json(card_messages(question, company, role, lang, evidence, persons),
-                             AnswerCard, timeout=timeout)
+                             AnswerCard, timeout=timeout, effort=CARD_EFFORT)
     except (llm.LLMError, openai.APIError) as e:
         return fallback_card(lang, shown, e), shown
     return post_validate(card, shown), shown
@@ -215,4 +217,7 @@ def draft_followup(resp: AnswerResponse, action_index: int) -> str:
     facts += [f"決定事項: {d.text}（{d.date}）" for d in resp.card.decisions[:3]]
     msgs = [{"role": "system", "content": prompts.FOLLOWUP_SYSTEM.format(company_name_ja=name)},
             {"role": "user", "content": "\n".join(facts)}]
-    return llm.chat_text(msgs, timeout=20)
+    text = llm.chat_text(msgs, timeout=20, effort=DRAFT_EFFORT)
+    if not text:
+        raise llm.LLMError("empty follow-up draft")
+    return text

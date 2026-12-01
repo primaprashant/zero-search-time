@@ -39,7 +39,7 @@ class LLMError(RuntimeError):
 
 
 # Probe results and counters, shared by the whole process.
-state: dict[str, Any] = {"json_mode": None, "tools": None}
+state: dict[str, Any] = {"json_mode": None, "tools": None, "reasoning": None}
 stats: dict[str, int] = {"calls": 0, "retries": 0, "rate_limited": 0, "repairs": 0}
 
 _client: openai.OpenAI | None = None
@@ -67,7 +67,7 @@ def reset() -> None:
     """Forget the client and probe results (tests / settings change)."""
     global _client
     _client = None
-    state.update(json_mode=None, tools=None)
+    state.update(json_mode=None, tools=None, reasoning=None)
 
 
 def _retry_after(e: openai.APIStatusError) -> float | None:
@@ -78,7 +78,25 @@ def _retry_after(e: openai.APIStatusError) -> float | None:
         return None
 
 
-def _create(messages: list[dict], timeout: float | None = None, **kw):
+def _create(messages: list[dict], timeout: float | None = None, effort: str | None = None, **kw):
+    """One call. `effort` → `reasoning_effort` (ai&'s model is a reasoning model; "none" is ~3x
+    faster). If ai& rejects the parameter, stop sending it for the rest of the process."""
+    if effort and state["reasoning"] is not False:
+        try:
+            r = _create_raw(messages, timeout, reasoning_effort=effort, **kw)
+            state["reasoning"] = True
+            return r
+        except (openai.BadRequestError, openai.UnprocessableEntityError):
+            if state["reasoning"]:
+                raise
+            r = _create_raw(messages, timeout, **kw)      # raises if the 400 was about something else
+            log.warning("ai& rejected reasoning_effort; not sending it from now on")
+            state["reasoning"] = False
+            return r
+    return _create_raw(messages, timeout, **kw)
+
+
+def _create_raw(messages: list[dict], timeout: float | None = None, **kw):
     """One chat.completions call with exponential backoff on 429 / 5xx / connection errors."""
     for attempt in range(MAX_TRIES):
         stats["calls"] += 1
@@ -151,11 +169,11 @@ def _with_json_only(messages: list[dict]) -> list[dict]:
     return msgs
 
 
-def _json_reply(messages: list[dict], timeout: float | None) -> str:
+def _json_reply(messages: list[dict], timeout: float | None, effort: str | None = None) -> str:
     """Raw text of a reply that should be JSON; switches to prompt-only mode if JSON mode is rejected."""
     if state["json_mode"] is not False:
         try:
-            r = _create(messages, timeout, response_format={"type": "json_object"}, temperature=0)
+            r = _create(messages, timeout, effort, response_format={"type": "json_object"}, temperature=0)
             state["json_mode"] = True
             return r.choices[0].message.content or ""
         except (openai.BadRequestError, openai.UnprocessableEntityError, openai.NotFoundError) as e:
@@ -163,16 +181,17 @@ def _json_reply(messages: list[dict], timeout: float | None) -> str:
                 raise                           # JSON mode worked before: this is another problem
             log.warning("ai& rejected JSON mode (%s); using JSON-only prompt from now on", e.status_code)
             state["json_mode"] = False
-    r = _create(_with_json_only(messages), timeout, temperature=0)
+    r = _create(_with_json_only(messages), timeout, effort, temperature=0)
     return r.choices[0].message.content or ""
 
 
 # ---------------------------------------------------------------------------- public API
-def chat_json(messages: list[dict], schema: type[T], timeout: float | None = None) -> T:
+def chat_json(messages: list[dict], schema: type[T], timeout: float | None = None,
+              effort: str | None = None) -> T:
     """Validated `schema` instance. One repair retry that sends the validation error back."""
     if is_fake():
         return _fake_json(schema)
-    text = _json_reply(messages, timeout)
+    text = _json_reply(messages, timeout, effort)
     try:
         return parse_json(text, schema)
     except (ValueError, ValidationError) as e:
@@ -184,28 +203,30 @@ def chat_json(messages: list[dict], schema: type[T], timeout: float | None = Non
             {"role": "user", "content": "Your reply was not valid for the required JSON schema.\n"
                                         f"Error: {err}\nReturn only the corrected JSON object."},
         ]
-        text2 = _json_reply(repair, timeout)
+        text2 = _json_reply(repair, timeout, effort)
         try:
             return parse_json(text2, schema)
         except (ValueError, ValidationError) as e2:
             raise LLMError(f"invalid JSON after repair: {str(e2)[:300]}") from e2
 
 
-def chat_text(messages: list[dict], timeout: float | None = None, max_tokens: int = 600) -> str:
+def chat_text(messages: list[dict], timeout: float | None = None, effort: str | None = None) -> str:
+    """Plain text. No max_tokens: on a reasoning model it also caps the hidden reasoning."""
     if is_fake():
         return "（fake）"
-    r = _create(messages, timeout, temperature=0.3, max_tokens=max_tokens)
+    r = _create(messages, timeout, effort, temperature=0.3)
     return _THINK.sub("", r.choices[0].message.content or "").strip()
 
 
-def complete(messages: list[dict], tools: list[dict] | None = None, timeout: float | None = None):
+def complete(messages: list[dict], tools: list[dict] | None = None, timeout: float | None = None,
+             effort: str | None = None):
     """Raw assistant message (for the agent loop). Native tools when given."""
     if is_fake():
         raise LLMError("LLM_MODE=fake: no network")
     kw: dict[str, Any] = {"temperature": 0}
     if tools:
         kw.update(tools=tools, tool_choice="auto")
-    return _create(messages, timeout, **kw).choices[0].message
+    return _create(messages, timeout, effort, **kw).choices[0].message
 
 
 _PROBE_TOOL = [{"type": "function", "function": {
@@ -253,7 +274,7 @@ def _self_check() -> None:
         print("LLM_MODE=fake: no network calls. Set LLM_MODE=real to probe ai&.")
         return
     t = time.perf_counter()
-    r = _create([{"role": "user", "content": "Reply with the single word: pong"}], max_tokens=200)
+    r = _create([{"role": "user", "content": "Reply with the single word: pong"}])
     print(f"tiny call:    {(time.perf_counter() - t) * 1000:.0f} ms  -> {(r.choices[0].message.content or '').strip()[:40]!r}")
     t = time.perf_counter()
     try:
@@ -264,6 +285,10 @@ def _self_check() -> None:
         print(f"JSON:         FAILED {type(e).__name__}: {str(e)[:200]}")
     t = time.perf_counter()
     print(f"tool calling: {'yes' if supports_tools() else 'no (ReAct fallback)'}  "
+          f"{(time.perf_counter() - t) * 1000:.0f} ms")
+    t = time.perf_counter()
+    _create([{"role": "user", "content": "Reply with the single word: pong"}], effort="none")
+    print(f"reasoning_effort=none: {'accepted' if state['reasoning'] else 'rejected'}  "
           f"{(time.perf_counter() - t) * 1000:.0f} ms")
     print(f"stats:        {stats}")
 
