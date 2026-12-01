@@ -9,6 +9,7 @@ from test_llm import api_error, fixture, reply, tool_call, use_real_llm  # noqa:
 
 from app import config
 from app.decision import agent, answer, llm
+from app.decision import card as card_mod
 from app.schema import AnswerResponse
 from app.search.stub import StubSearch
 
@@ -102,7 +103,7 @@ def test_native_q1_finds_both_conflict_docs(agent_llm):
     assert {"kakuu/min-002", "kakuu/mail-005"} <= set(resp.hits)
     assert resp.card.conflicts and resp.card.restricted is False
     assert fc.calls[0]["tools"] and "Maximum 4 tool calls" in fc.calls[0]["messages"][0]["content"]
-    assert fc.calls[0]["reasoning_effort"] == "none" and "reasoning_effort" not in fc.calls[3]
+    assert fc.calls[0]["reasoning_effort"] == "none" and fc.calls[3].get("reasoning_effort") == card_mod.CARD_EFFORT
     tool_msgs = [m for m in fc.calls[2]["messages"] if m["role"] == "tool"]
     assert [m["tool_call_id"] for m in tool_msgs] == ["c1", "c2", "c3"]
     card_prompt = fc.calls[3]["messages"][0]["content"]

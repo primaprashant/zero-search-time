@@ -18,7 +18,7 @@ log = logging.getLogger(__name__)
 
 EVIDENCE_MAX_CHARS = 8000
 MIN_DOC_CHARS = 120          # don't add a doc if less than this fits in the budget
-CARD_EFFORT: str | None = None   # reasoning_effort for the card call (None = model default)
+CARD_EFFORT: str | None = "low"  # reasoning_effort for the card call; "low" keeps gpt-oss-120b at ~1-4 s
 DRAFT_EFFORT: str | None = "none"
 WEAK_OVERLAP = 0.3           # top hits sharing < 30% of the question's terms = weak evidence
 _CORPUS = Path(__file__).resolve().parents[2] / "corpus"

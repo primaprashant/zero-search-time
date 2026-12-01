@@ -35,13 +35,18 @@ INDEX = {m["doc_id"]: m for m in [
 
 
 class FakeOnyx:
-    """Records requests; /search/raw is absent (as in v5.1.4) unless raw=True."""
+    """Records requests; /search/raw is absent (as in v5.1.4) unless raw=True; /admin/search is
+    absent unless `admin` (its payload) is given, so the /search mapping tests stay on /search."""
 
-    def __init__(self, payload=FIXTURE, raw=False):
-        self.payload, self.raw, self.requests = payload, raw, []
+    def __init__(self, payload=FIXTURE, raw=False, admin=None):
+        self.payload, self.raw, self.admin, self.requests = payload, raw, admin, []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
+        if request.url.path.endswith("/admin/search"):
+            if self.admin is None:
+                return httpx.Response(404, json={"detail": "Not Found"})
+            return httpx.Response(200, json=self.admin)
         if request.url.path.endswith("/search/raw") and not self.raw:
             return httpx.Response(404, json={"detail": "Not Found"})
         return httpx.Response(200, json=self.payload)
@@ -94,7 +99,7 @@ def test_probe_falls_back_to_search_once():
     s.search("納期", "kakuu", "sales")
     s.search("電源要件", "kakuu", "sales")
     paths = [r.url.path for r in fake.requests]
-    assert paths == ["/api/search/raw", "/api/search", "/api/search"]
+    assert paths == ["/api/admin/search", "/api/search/raw", "/api/search", "/api/search"]
     assert all(r.headers["content-type"] == "application/json" for r in fake.requests)
 
 
@@ -102,7 +107,7 @@ def test_probe_uses_raw_when_present():
     s, fake = make(FakeOnyx(raw=True))
     assert s.search("納期", "kakuu", "sales")
     s.search("納期", "kakuu", "sales")
-    assert [r.url.path for r in fake.requests] == ["/api/search/raw", "/api/search/raw"]
+    assert [r.url.path for r in fake.requests] == ["/api/admin/search", "/api/search/raw", "/api/search/raw"]
 
 
 def test_drops_cross_company_forbidden_and_unknown_and_dedupes():
@@ -220,3 +225,56 @@ def test_fallback_helpers(tmp_path, monkeypatch):
     assert onyx_mod.allowed(INDEX["kakuu/memo-001"], "kakuu", "manager")
     assert not onyx_mod.allowed(INDEX["kakuu/memo-001"], "kakuu", "sales")
     assert not onyx_mod.allowed(INDEX["mihon/mail-001"], "kakuu", "manager")
+
+
+# ---------------------------------------------------------------------------- /admin/search (no LLM)
+ADMIN = {"documents": [
+    {"document_id": "kakuu%2Fmail-005", "chunk_ind": 0, "link": "https://corpus.local/kakuu/mail-005", "blurb": "件名"},
+    {"document_id": "mihon%2Fmail-001", "chunk_ind": 0, "link": "https://corpus.local/mihon/mail-001", "blurb": "x"},
+    {"document_id": "kakuu%2Fmemo-001", "chunk_ind": 0, "link": "https://corpus.local/kakuu/memo-001", "blurb": "x"},
+    {"document_id": "kakuu%2Fmail-005", "chunk_ind": 1, "link": "https://corpus.local/kakuu/mail-005", "blurb": "x"},
+    {"document_id": "kakuu%2Fmin-002", "chunk_ind": 2, "link": "https://corpus.local/kakuu/min-002", "blurb": "x"},
+]}
+
+
+@pytest.fixture
+def local_chunks(monkeypatch):
+    calls = []
+
+    def fake(query, company, results, index):
+        calls.append(query)
+        return {"kakuu/mail-005": "鈴木様 納期を 2027/03/01 に変更", "kakuu/min-002": "x" * (SNIPPET_MAX + 50)}
+
+    monkeypatch.setattr(onyx_mod, "_best_chunks", fake)
+    return calls
+
+
+def test_admin_search_preferred_when_present(local_chunks):
+    s, fake = make(FakeOnyx(admin=ADMIN))
+    hits = s.search("納期", "kakuu", "sales")
+    s.search("納期", "kakuu", "sales")
+    assert [r.url.path for r in fake.requests] == ["/api/admin/search", "/api/admin/search"]
+    body = fake.bodies("/api/admin/search")[0]
+    assert body == {"query": "納期", "filters": {"tags": build_tags("kakuu", "sales")}}
+    assert [h["doc_id"] for h in hits] == ["kakuu/mail-005", "kakuu/min-002"]   # dedupe + isolation + access
+    assert hits[0]["snippet"] == "鈴木様 納期を 2027/03/01 に変更"
+    assert len(hits[1]["snippet"]) == SNIPPET_MAX
+    assert len(local_chunks) == 2                                               # once per search, not per hit
+
+
+def test_admin_search_source_tags(local_chunks):
+    s, fake = make(FakeOnyx(admin=ADMIN))
+    s.search("納期", "kakuu", "sales", source="mail")
+    tags = fake.bodies("/api/admin/search")[-1]["filters"]["tags"]
+    assert {t["tag_key"] for t in tags} == {"scope_type"}
+
+
+def test_best_chunks_reads_local_corpus():
+    from app import corpus
+    index = corpus.load_index()
+    if "kakuu/spec-002" not in index:
+        pytest.skip("corpus/index.json not built")
+    res = [{"link": "https://corpus.local/kakuu/spec-002"}, {"link": "https://corpus.local/kakuu/mail-001"}]
+    best = onyx_mod._best_chunks("電源要件", "kakuu", res, index)
+    assert set(best) == {"kakuu/spec-002", "kakuu/mail-001"}
+    assert "200V" in best["kakuu/spec-002"]

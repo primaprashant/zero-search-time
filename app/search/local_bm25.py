@@ -204,3 +204,14 @@ class LocalBM25Search:
             if len(hits) >= k:
                 break
         return hits
+
+
+_SHARED: LocalBM25Search | None = None
+
+
+def shared() -> LocalBM25Search:
+    """Process-wide instance, so the per-company chunk index is built once (OnyxSearch snippets)."""
+    global _SHARED
+    if _SHARED is None:
+        _SHARED = LocalBM25Search()
+    return _SHARED
