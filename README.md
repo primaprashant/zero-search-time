@@ -21,11 +21,12 @@ Without network or keys: `LLM_MODE=fake SEARCH_BACKEND=stub streamlit run app/ui
 | `AGENT_MODE` | `single` \| `agent` | one search + card / tool loop with a search trail |
 | `CACHE_MODE` | `off` \| `write` \| `read` | see "Demo cache" |
 
-After adding or editing docs in `corpus/<company>/`: `make ingest`, or the **再インデックス** button in the sidebar.
+After adding or editing docs in `corpus/<company>/`: `make ingest`, or the **再インデックス** button in the sidebar
+(collapsed by default; open it with the `>` at the top left — it also shows the search/LLM/cache modes).
 
 ## Demo (plan §8)
 
-Pick 架空商事 + 営業 in the sidebar and click the demo buttons in order: Q1 納期 (conflict card) → Q2 電源要件
+Pick 架空商事 + 営業 in the top bar and click the demo cards in order: Q1 納期 (conflict card) → Q2 電源要件
 (click the spec chip to see the highlighted quote) → Q3 決定事項 → Q4 保守契約 (who to ask) → Q5 値引き率
 (switches to 技術, restricted banner). Then switch the company to 見本工業 and click 「納期は？」.
 

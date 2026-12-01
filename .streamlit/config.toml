@@ -1,10 +1,15 @@
 [theme]
 base = "light"
-primaryColor = "#2563eb"
+primaryColor = "#3355ff"
+backgroundColor = "#f4f5f8"
+secondaryBackgroundColor = "#eceef3"
+textColor = "#0b1220"
+baseFontSize = 16
+baseRadius = "12px"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap, Hiragino Sans, Noto Sans JP, sans-serif"
+
+[theme.sidebar]
 backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f3f5f8"
-textColor = "#111827"
-baseFontSize = 17
 
 [client]
 toolbarMode = "minimal"

@@ -3,74 +3,349 @@ escaped values (`esc`); only our own tags are unescaped."""
 from __future__ import annotations
 
 import html
+import re
 
 import streamlit as st
 
 from app.schema import AnswerResponse
 from app.ui import data
-from app.ui.labels import SOURCE_ICONS, source_label, t
+from app.ui.labels import SOURCE_ICONS, role_label, source_label, t
 
+# ---------------------------------------------------------------------------- icons (Lucide-style, 24px grid)
+_PATHS = {
+    "search":   '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    "zap":      '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+    "history":  '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
+    "check":    '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/>',
+    "tasks":    '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 10 1.5 1.5L11 9M7 15.5 8.5 17 11 14.5M14 10h3M14 15.5h3"/>',
+    "alert":    '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+    "user":     '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    "users":    '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/>',
+    "file":     '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+    "lock":     '<rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>',
+    "compass":  '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+    "calendar": '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+    "arrow":    '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    "quote":    '<path d="M9.5 7H6a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h3.5v1.5A2.5 2.5 0 0 1 7 18M20 7h-3.5a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2H20v1.5a2.5 2.5 0 0 1-2.5 2.5"/>',
+    "shield":   '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+    "database": '<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+    "sparkle":  '<path d="M12 3c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7z"/>',
+}
+CAP_ICONS = {"conflict": "history", "quote": "quote", "actions": "tasks", "who": "users", "lock": "lock"}
+
+
+def icon(name: str, size: int = 18, cls: str = "") -> str:
+    return (f'<svg class="zi {cls}" width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" '
+            f'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+            f'{_PATHS[name]}</svg>')
+
+
+LOGO = ('<svg width="34" height="34" viewBox="0 0 34 34" fill="none">'
+        '<defs><linearGradient id="zg" x1="0" y1="0" x2="34" y2="34" gradientUnits="userSpaceOnUse">'
+        '<stop stop-color="#1b2440"/><stop offset="1" stop-color="#0b1220"/></linearGradient></defs>'
+        '<rect width="34" height="34" rx="10" fill="url(#zg)"/>'
+        '<ellipse cx="17" cy="17" rx="6.2" ry="8" stroke="#fff" stroke-width="2.6"/>'
+        '<path d="M12.5 23.5 21.5 10.5" stroke="#3355ff" stroke-width="2.6" stroke-linecap="round"/></svg>')
+
+# ---------------------------------------------------------------------------- design system
 CSS = """
 <style>
-#MainMenu, footer, [data-testid="stToolbar"] {visibility: hidden;}
-.block-container {padding-top: 2.2rem; padding-bottom: 2rem; max-width: 1400px;}
-.stButton button * {white-space: normal !important; overflow: visible !important; text-overflow: clip !important;}
-.stButton button {min-height: 2.6rem;}
-[data-testid="stButtonGroup"] > div {flex-wrap: wrap; overflow-x: visible; row-gap: .4rem;}
-[data-testid="stButtonGroup"] button {max-width: 100%; height: auto;}
-[data-testid="stButtonGroup"] button * {white-space: normal !important; text-align: left;}
-.zst-title {font-size: 1.9rem; font-weight: 800; margin: 0;}
-.zst-tagline {color: #5b6472; margin: 0 0 .4rem 0;}
-.zst-badges {display: flex; flex-wrap: wrap; gap: .35rem; margin: .2rem 0 .6rem 0;}
-.zst-badge {display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: .8rem;
-  font-weight: 600; background: #eef1f5; color: #1f2937; border: 1px solid #d5dbe3;}
-.zst-badge.cache {background: #fff4d6; color: #7a4b00; border-color: #f0c55a;}
-.zst-timing {display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; background: #e9f7ef;
-  border: 1px solid #9ad3b0; color: #0f5132; border-radius: 10px; padding: .55rem 1rem;
-  margin-bottom: .8rem; font-size: 1.15rem;}
-.zst-timing b {font-size: 1.45rem;}
-.zst-timing .usual {color: #4b5563; text-decoration: line-through; font-size: 1rem;}
-.zst-answer {font-size: 1.5rem; line-height: 1.65; font-weight: 600; color: #111827; background: #ffffff;
-  border: 1px solid #d5dbe3; border-left: 6px solid #2563eb; border-radius: 10px; padding: .9rem 1.1rem;
-  margin-bottom: .9rem;}
-.zst-restricted {background: #b91c1c; color: #ffffff; border-radius: 10px; padding: .9rem 1.1rem;
-  font-size: 1.35rem; font-weight: 800; margin-bottom: .7rem;}
-.zst-restricted + .zst-answer, .zst-answer.restricted {border-left-color: #b91c1c;}
-.zst-notfound {background: #fff7e6; color: #7a4b00; border: 2px solid #f0a500; border-radius: 10px;
-  padding: .6rem 1rem; font-size: 1.15rem; font-weight: 700; margin-bottom: .7rem;}
-.zst-section {font-size: 1.05rem; font-weight: 800; color: #374151; margin: .9rem 0 .35rem 0;
-  text-transform: none;}
-.zst-conflict {background: #fff1f2; border: 2px solid #e11d48; border-radius: 10px; padding: .7rem 1rem;
-  margin-bottom: .5rem;}
-.zst-conflict .topic {font-weight: 800; color: #9f1239; margin-bottom: .3rem;}
-.zst-conflict .row {display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;}
-.zst-conflict .old del {color: #6b7280; font-size: 1.35rem; text-decoration-thickness: 3px;
-  text-decoration-color: #e11d48;}
-.zst-conflict .new strong {color: #065f46; font-size: 1.6rem;}
-.zst-conflict .arrow {font-size: 1.6rem; color: #9f1239; font-weight: 800;}
-.zst-conflict .meta {display: block; font-size: .85rem; color: #4b5563;}
-.zst-list {margin: 0; padding-left: 1.2rem; font-size: 1.05rem; line-height: 1.6;}
-.zst-meta {color: #4b5563; font-size: .85rem; white-space: nowrap;}
-.zst-caution {background: #fffbeb; border-left: 5px solid #f59e0b; padding: .45rem .8rem; margin: .25rem 0;
-  border-radius: 6px; font-size: 1.02rem;}
-.zst-ask {background: #eff6ff; border: 2px solid #2563eb; border-radius: 10px; padding: .7rem 1rem;
-  margin-bottom: .8rem;}
-.zst-ask .name {font-size: 1.35rem; font-weight: 800; color: #1e3a8a;}
-.zst-ask .role {font-weight: 600; color: #1e40af; margin-left: .4rem;}
-.zst-ask .reason {margin-top: .2rem; color: #1f2937;}
-.zst-th {font-weight: 700; color: #4b5563; font-size: .85rem; border-bottom: 1px solid #d5dbe3;}
-.zst-td {font-size: 1.02rem; padding-top: .35rem;}
-.zst-doc {white-space: pre-wrap; font-size: .95rem; line-height: 1.7; max-height: 420px; overflow-y: auto;
-  background: #fafafa; border: 1px solid #e5e7eb; border-radius: 8px; padding: .7rem .9rem;}
-.zst-excerpt {white-space: pre-wrap; font-size: 1.05rem; line-height: 1.7; border-left: 5px solid #facc15;
-  background: #fffbea; padding: .5rem .8rem; margin-bottom: .6rem; border-radius: 6px;}
-.zst-excerpt mark, .zst-doc mark {background: #fde047; color: #111827; padding: 0 .1rem; font-weight: 700;}
-.zst-trail {margin: 0; padding-left: 0; list-style: none; font-size: .95rem;}
-.zst-trail li {display: flex; justify-content: space-between; gap: .6rem; padding: .25rem 0;
-  border-bottom: 1px dashed #e5e7eb;}
-.zst-trail .ms {color: #4b5563; white-space: nowrap; font-variant-numeric: tabular-nums;}
+:root {
+  --ink:#0b1220; --ink2:#465065; --ink3:#8a93a6; --line:rgba(15,23,42,.08); --line2:rgba(15,23,42,.13);
+  --canvas:#f4f5f8; --surface:#ffffff; --sunken:#f6f7fa;
+  --accent:#3355ff; --accent-ink:#1f3bd6; --accent-soft:#eef1ff;
+  --new:#0d9466; --new-soft:#e6f6ef; --old:#d9434f; --old-soft:#fdeeee;
+  --warn:#a95a06; --warn-soft:#fff5e3;
+  --r-lg:22px; --r-md:14px; --r-sm:10px;
+  --shadow: 0 1px 2px rgba(15,23,42,.04), 0 6px 24px -10px rgba(15,23,42,.10);
+  --shadow-lg: 0 1px 2px rgba(15,23,42,.05), 0 24px 60px -24px rgba(25,40,90,.28);
+}
+#MainMenu, footer, [data-testid="stMainMenu"], [data-testid="stToolbarActions"], [data-testid="stDecoration"],
+[data-testid="stAppDeployButton"], [data-testid="stStatusWidget"] {display:none !important;}
+[data-testid="stHeader"] {background:transparent;}
+[data-testid="stAppViewContainer"] {
+  background:
+    radial-gradient(1100px 420px at 50% -140px, rgba(51,85,255,.13), transparent 70%),
+    radial-gradient(700px 300px at 88% -60px, rgba(13,148,102,.08), transparent 70%),
+    var(--canvas);
+}
+[data-testid="stAppViewContainer"]::before {
+  content:""; position:absolute; inset:0 0 auto 0; height:520px; pointer-events:none;
+  background-image: radial-gradient(rgba(15,23,42,.07) 1px, transparent 1px); background-size: 22px 22px;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
+          mask-image: linear-gradient(to bottom, #000, transparent);
+}
+.block-container {padding-top:1.4rem; padding-bottom:4rem; max-width:1320px;}
+[data-testid="InputInstructions"] {display:none;}
+.zi {flex:none; vertical-align:-3px;}
+.stApp {color:var(--ink); -webkit-font-smoothing:antialiased;}
+.num {font-variant-numeric: tabular-nums; font-feature-settings:"tnum";}
+
+@keyframes zrise {from {opacity:0; transform:translateY(10px);} to {opacity:1; transform:none;}}
+@keyframes zgrow {from {transform:scaleX(0);} to {transform:scaleX(1);}}
+@keyframes zpulse {0% {box-shadow:0 0 0 0 rgba(13,148,102,.45);} 100% {box-shadow:0 0 0 10px rgba(13,148,102,0);}}
+.zr {animation: zrise .55s cubic-bezier(.2,.7,.2,1) both;}
+.d1 {animation-delay:.05s} .d2 {animation-delay:.12s} .d3 {animation-delay:.19s} .d4 {animation-delay:.26s}
+.d5 {animation-delay:.33s} .d6 {animation-delay:.40s}
+
+/* ---------- top bar ---------- */
+.st-key-topbar {padding: .2rem 0 1.1rem 0;}
+.zst-brand {display:flex; align-items:center; gap:.7rem; height:100%;}
+.zst-brand .name {font-weight:800; font-size:1.12rem; letter-spacing:-.01em; line-height:1.1;}
+.zst-brand .sub {font-size:.74rem; color:var(--ink3); font-weight:500; letter-spacing:.02em;}
+.st-key-topbar [data-testid="stWidgetLabel"] p {font-size:.7rem; font-weight:600; color:var(--ink3);
+  letter-spacing:.06em; text-transform:uppercase;}
+.st-key-topbar [data-baseweb="select"] > div {background:var(--surface); border:1px solid var(--line2);
+  border-radius:12px; box-shadow:0 1px 2px rgba(15,23,42,.04); font-weight:600; min-height:40px;}
+.st-key-topbar [role="radiogroup"] {background:rgba(15,23,42,.055); padding:4px; border-radius:12px; gap:2px;
+  flex-wrap:nowrap; width:max-content;}
+.st-key-topbar label[data-testid="stRadioOption"] {margin:0; padding:5px 14px; border-radius:9px; cursor:pointer;
+  transition: background .15s, box-shadow .15s;}
+.st-key-topbar label[data-testid="stRadioOption"] > div > div:first-child {display:none;}
+.st-key-topbar label[data-testid="stRadioOption"] p {font-size:.9rem; font-weight:600; color:var(--ink2); white-space:nowrap;}
+.st-key-topbar label[data-testid="stRadioOption"][data-selected="true"] {background:var(--surface);
+  box-shadow:0 1px 2px rgba(15,23,42,.08), 0 2px 8px -2px rgba(15,23,42,.12);}
+.st-key-topbar label[data-testid="stRadioOption"][data-selected="true"] p {color:var(--ink);}
+.st-key-topbar label[data-testid="stRadioOption"]:not([data-selected="true"]):hover p {color:var(--ink);}
+
+/* ---------- hero ---------- */
+.zst-hero {text-align:center; max-width:860px; margin: 3.2rem auto 1.6rem auto;}
+.zst-kicker {display:inline-flex; align-items:center; gap:.45rem; padding:.32rem .8rem .32rem .55rem; border-radius:999px;
+  background:var(--surface); border:1px solid var(--line); box-shadow:var(--shadow); font-size:.82rem; font-weight:600;
+  color:var(--ink2);}
+.zst-kicker .dot {width:8px; height:8px; border-radius:50%; background:var(--new); animation: zpulse 1.8s infinite;}
+.zst-hero h1 {font-size: clamp(2.6rem, 5.2vw, 4.3rem); line-height:1.08; font-weight:800; letter-spacing:-.035em;
+  margin: 1.1rem 0 .9rem 0; padding:0; color:var(--ink);}
+.zst-hero h1 em {font-style:normal; background: linear-gradient(100deg, #3355ff 10%, #7b5cff 55%, #0d9466 95%);
+  -webkit-background-clip:text; background-clip:text; color:transparent;}
+.zst-hero p.lead {font-size:1.15rem; line-height:1.7; color:var(--ink2); margin:0 auto; max-width:720px; text-wrap:balance;}
+
+/* ---------- search bar ---------- */
+.st-key-searchbar {max-width:880px; margin:0 auto; background:var(--surface); border:1px solid var(--line);
+  border-radius:20px; padding:9px 9px 9px 14px; box-shadow:var(--shadow-lg); transition: box-shadow .2s, border-color .2s;}
+.st-key-searchbar:focus-within {border-color:rgba(51,85,255,.45);
+  box-shadow: 0 0 0 5px rgba(51,85,255,.12), var(--shadow-lg);}
+.st-key-searchbar [data-testid="stTextInputRootElement"], .st-key-searchbar [data-baseweb="input"],
+.st-key-searchbar [data-baseweb="base-input"] {
+  border:none !important; background:transparent !important; box-shadow:none !important;}
+.st-key-searchbar input {font-size:1.22rem; height:54px; padding-left:40px; color:var(--ink); background:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%238a93a6' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E")
+  no-repeat 6px center !important;}
+.st-key-searchbar input::placeholder {color:#a3abbb;}
+.st-key-searchbar button[kind="primary"], .st-key-searchbar [data-testid="stBaseButton-primary"] {
+  height:54px; border-radius:14px; border:none; font-weight:700; font-size:1.02rem; letter-spacing:.01em;
+  background: linear-gradient(180deg, #4766ff, #2c4cf0); box-shadow: 0 1px 0 rgba(255,255,255,.25) inset,
+  0 8px 20px -8px rgba(51,85,255,.7); transition: transform .12s, box-shadow .2s;}
+.st-key-searchbar [data-testid="stBaseButton-primary"]:hover {transform:translateY(-1px);
+  box-shadow: 0 1px 0 rgba(255,255,255,.25) inset, 0 12px 24px -8px rgba(51,85,255,.8);}
+
+/* ---------- knowledge base strip ---------- */
+.zst-kb {display:flex; justify-content:center; flex-wrap:wrap; gap:.5rem .55rem; margin: 1.1rem auto 0 auto;
+  max-width:1100px; font-size:.84rem; color:var(--ink2);}
+.zst-kb .item {display:inline-flex; align-items:center; gap:.35rem; padding:.25rem .65rem; border-radius:999px;
+  background:rgba(255,255,255,.7); border:1px solid var(--line);}
+.zst-kb .item b {color:var(--ink); font-weight:700;}
+.zst-kb .item.strong {background:var(--ink); color:#fff; border-color:var(--ink);}
+.zst-kb .item.strong b {color:#fff;}
+
+/* ---------- demo cards ---------- */
+.zst-overline {font-size:.74rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--ink3);
+  display:flex; align-items:center; gap:.45rem; margin:0;}
+.zst-demohead {text-align:center; justify-content:center; margin: 2.6rem 0 .3rem 0;}
+.zst-demohead.compact {justify-content:flex-start; text-align:left; margin: 1.4rem 0 -.2rem 0;}
+[class*="st-key-democard_"] {position:relative; height:100%;}
+[class*="st-key-democard_"] [data-testid="stElementContainer"]:has(.stButton) {position:absolute; inset:0; z-index:3; margin:0;}
+[class*="st-key-democard_"] .stButton, [class*="st-key-democard_"] .stButton > div,
+[class*="st-key-democard_"] .stButton button {width:100%; height:100%;}
+[class*="st-key-democard_"] .stButton button {opacity:0; cursor:pointer;}
+.zst-demo {background:var(--surface); border:1px solid var(--line); border-radius:var(--r-md); padding:1rem 1rem .95rem 1rem;
+  box-shadow:var(--shadow); height:100%; min-height:148px; display:flex; flex-direction:column; gap:.55rem;
+  transition: transform .18s cubic-bezier(.2,.7,.2,1), box-shadow .18s, border-color .18s;}
+[class*="st-key-democard_"]:hover .zst-demo {transform:translateY(-3px); border-color:rgba(51,85,255,.35);
+  box-shadow: 0 1px 2px rgba(15,23,42,.05), 0 18px 40px -18px rgba(51,85,255,.45);}
+.zst-demo .cap {display:flex; align-items:center; gap:.5rem; font-size:.78rem; font-weight:700; color:var(--ink2);}
+.zst-demo .cap .tile {width:28px; height:28px; border-radius:9px; display:grid; place-items:center;}
+.zst-demo .q {font-size:1.02rem; font-weight:650; line-height:1.5; color:var(--ink); flex:1;}
+.zst-demo .role {font-size:.74rem; color:var(--ink3); font-weight:600; display:flex; align-items:center; gap:.3rem;}
+.zst-demo.compact {min-height:0; padding:.7rem .85rem; gap:.3rem; box-shadow:none; background:rgba(255,255,255,.75);}
+.zst-demo.compact .q {font-size:.88rem; font-weight:600;}
+.zst-demo.active {border-color:rgba(51,85,255,.55); background:var(--accent-soft); box-shadow:0 0 0 3px rgba(51,85,255,.10);}
+.tile.conflict {background:var(--old-soft); color:var(--old);}
+.tile.quote {background:var(--accent-soft); color:var(--accent);}
+.tile.actions {background:var(--new-soft); color:var(--new);}
+.tile.who {background:#f1ecff; color:#6a4bff;}
+.tile.lock {background:#eef0f4; color:var(--ink);}
+
+/* ---------- cards ---------- */
+.zst-card, [class*="st-key-zcard_"] {background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg);
+  box-shadow:var(--shadow);}
+.zst-card {padding:1.35rem 1.5rem;}
+[class*="st-key-zcard_"] {padding:1.35rem 1.5rem 1.2rem 1.5rem; gap:.6rem;
+  animation: zrise .55s cubic-bezier(.2,.7,.2,1) both; animation-delay:.2s;}
+.zst-cardhead {display:flex; align-items:center; gap:.55rem; font-size:.8rem; font-weight:700; letter-spacing:.06em;
+  text-transform:uppercase; color:var(--ink3); margin-bottom:.9rem;}
+[class*="st-key-zcard_"] .zst-cardhead {margin-bottom:0;}
+.zst-cardhead .count {margin-left:auto; font-size:.78rem; letter-spacing:0; text-transform:none; color:var(--ink3);
+  font-weight:600;}
+.zst-cardhead .tile {width:26px; height:26px; border-radius:8px; display:grid; place-items:center;}
+
+/* ---------- KPI strip ---------- */
+.zst-kpis {display:grid; grid-template-columns: 1.9fr 1fr 1fr 1fr; background:var(--surface); border:1px solid var(--line);
+  border-radius:var(--r-lg); box-shadow:var(--shadow); margin-top:1.6rem; overflow:hidden;}
+.zst-kpi {padding:1.2rem 1.4rem; position:relative;}
+.zst-kpi + .zst-kpi::before {content:""; position:absolute; left:0; top:22%; bottom:22%; width:1px; background:var(--line2);}
+.zst-kpi .lbl {font-size:.74rem; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--ink3);
+  display:flex; align-items:center; gap:.4rem;}
+.zst-kpi .val {font-size:2.15rem; font-weight:800; letter-spacing:-.03em; line-height:1.1; margin:.35rem 0 .15rem 0;}
+.zst-kpi .val small {font-size:1rem; font-weight:700; color:var(--ink2); margin-left:.2rem; letter-spacing:0;}
+.zst-kpi .hint {font-size:.82rem; color:var(--ink3); font-weight:500;}
+.zst-kpi.speed {background: linear-gradient(120deg, #f3f5ff 0%, #ffffff 70%);}
+.zst-kpi.speed .headline {font-size:1.7rem; font-weight:800; letter-spacing:-.02em; margin:.3rem 0 .75rem 0;}
+.zst-kpi.speed .headline b {font-size:2.6rem; color:var(--accent); letter-spacing:-.04em;}
+.zst-bars {display:grid; grid-template-columns:auto 1fr auto; gap:.45rem .8rem; align-items:center; font-size:.8rem;}
+.zst-bars .who {color:var(--ink2); font-weight:600; white-space:nowrap;}
+.zst-bars .track {height:8px; border-radius:99px; background:transparent; position:relative;}
+.zst-bars .fill {position:absolute; inset:0 auto 0 0; border-radius:99px; transform-origin:left;
+  animation: zgrow 1.1s cubic-bezier(.2,.7,.2,1) both .25s;}
+.zst-bars .fill.ai {width:6px; background:var(--accent); box-shadow:0 0 0 4px rgba(51,85,255,.15);}
+.zst-bars .fill.manual {width:100%; background: repeating-linear-gradient(-45deg, #d8dce6 0 6px, #e6e9f0 6px 12px);}
+.zst-bars .t {font-weight:700; color:var(--ink); white-space:nowrap;}
+.zst-bars .t.muted {color:var(--ink3); text-decoration:line-through; text-decoration-color:rgba(217,67,79,.6);}
+.zst-badge {display:inline-flex; align-items:center; gap:.3rem; padding:.16rem .6rem; border-radius:999px;
+  font-size:.74rem; font-weight:700; background:#eef0f4; color:var(--ink2); letter-spacing:0; text-transform:none;}
+.zst-badge.cache {background:#fff3d6; color:#8a5a00;}
+.zst-badges {display:flex; flex-wrap:wrap; gap:.35rem; margin:.2rem 0 .6rem 0;}
+
+/* ---------- answer ---------- */
+.zst-answercard {padding:1.6rem 1.8rem 1.7rem 1.8rem;}
+.zst-status {display:inline-flex; align-items:center; gap:.4rem; text-transform:none; letter-spacing:0; padding:.28rem .7rem .28rem .55rem; border-radius:999px;
+  font-size:.8rem; font-weight:700;}
+.zst-status.ok {background:var(--new-soft); color:var(--new);}
+.zst-status.nf {background:var(--warn-soft); color:var(--warn);}
+.zst-status.rs {background:var(--ink); color:#fff;}
+.zst-answer {font-size:1.45rem; line-height:1.75; font-weight:600; letter-spacing:-.005em; color:var(--ink); margin-top:.9rem;}
+.zst-answer .fact {background: linear-gradient(transparent 58%, rgba(51,85,255,.16) 58%); color:var(--accent-ink);
+  font-weight:750; padding:0 .08em; border-radius:2px;}
+.zst-restricted {background: radial-gradient(500px 200px at 0% 0%, rgba(51,85,255,.35), transparent 60%), #0b1220;
+  color:#fff; border-radius:var(--r-lg); padding:1.5rem 1.7rem; display:flex; gap:1.1rem; align-items:flex-start;
+  box-shadow:var(--shadow-lg); margin-bottom:1rem;}
+.zst-restricted .lockring {width:52px; height:52px; border-radius:16px; display:grid; place-items:center; flex:none;
+  background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.16);}
+.zst-restricted .ttl {font-size:1.3rem; font-weight:800; letter-spacing:-.01em;}
+.zst-restricted .body {color:rgba(255,255,255,.72); margin-top:.3rem; line-height:1.65;}
+
+/* ---------- conflict timeline ---------- */
+.zst-conflict + .zst-conflict {margin-top:1.2rem; padding-top:1.2rem; border-top:1px solid var(--line);}
+.zst-conflict .topic {font-size:1.05rem; font-weight:750; margin-bottom:.9rem;}
+.zst-tl {display:grid; grid-template-columns: 1fr 1fr; position:relative; padding-top:22px;}
+.zst-tl::before {content:""; position:absolute; top:7px; left:8px; right:calc(50% - 8px); height:2px;
+  background: linear-gradient(90deg, #d5d9e2, var(--new));}
+.zst-tl .node {position:relative; padding-right:1rem;}
+.zst-tl .node::before {content:""; position:absolute; top:-22px; left:0; width:16px; height:16px; border-radius:50%;
+  background:var(--surface); border:3px solid #c3c9d5; box-sizing:border-box;}
+.zst-tl .node.new::before {border-color:var(--new); background:var(--new); animation: zpulse 1.8s infinite;}
+.zst-tl .val {font-size:1.6rem; font-weight:800; letter-spacing:-.02em; line-height:1.2; margin:.25rem 0 .3rem 0;}
+.zst-tl .old .val del {color:var(--ink3); text-decoration-thickness:2px; text-decoration-color:var(--old);}
+.zst-tl .new .val strong {color:var(--new);}
+.zst-tl .tag {display:inline-flex; font-size:.72rem; font-weight:800; padding:.1rem .5rem; border-radius:6px;
+  letter-spacing:.02em;}
+.zst-tl .old .tag {background:var(--old-soft); color:var(--old);}
+.zst-tl .new .tag {background:var(--new-soft); color:var(--new);}
+.zst-meta {color:var(--ink3); font-size:.82rem; font-weight:500;}
+
+/* ---------- decisions / cautions ---------- */
+.zst-list {list-style:none; margin:0; padding:0;}
+.zst-list li {display:flex; gap:.7rem; align-items:flex-start; padding:.7rem 0; font-size:1.02rem; line-height:1.55;}
+.zst-list li + li {border-top:1px solid var(--line);}
+.zst-list li .zi {color:var(--new); margin-top:3px;}
+.zst-list li .ref {display:block; margin-top:.15rem;}
+.zst-caution {display:flex; gap:.65rem; align-items:flex-start; background:var(--warn-soft); color:#5c3a07;
+  padding:.75rem .9rem; border-radius:var(--r-sm); font-size:.98rem; line-height:1.6;}
+.zst-caution + .zst-caution {margin-top:.5rem;}
+.zst-caution .zi {color:var(--warn); margin-top:3px;}
+
+/* ---------- next actions ---------- */
+[class*="st-key-zact_"] {padding:.55rem 0; border-top:1px solid var(--line);}
+.zst-task {display:flex; gap:.8rem; align-items:center;}
+.zst-task .ring {width:20px; height:20px; border-radius:50%; border:2px solid #c3c9d5; flex:none;}
+.zst-task .act {font-size:1.02rem; font-weight:650; line-height:1.45;}
+.zst-task .meta {display:flex; flex-wrap:wrap; gap:.35rem .9rem; margin-top:.3rem; font-size:.82rem; color:var(--ink2);
+  align-items:center;}
+.zst-task .meta span {display:inline-flex; align-items:center; gap:.35rem;}
+.zst-task .meta .zi {color:var(--ink3);}
+[class*="st-key-zact_"] [data-testid="stBaseButton-secondary"] {border-radius:10px; font-weight:600; font-size:.85rem;
+  border:1px solid var(--line2); background:var(--surface); min-height:2.3rem;}
+[class*="st-key-zact_"] [data-testid="stBaseButton-secondary"]:hover {border-color:var(--accent); color:var(--accent);}
+.av {display:inline-grid; place-items:center; border-radius:50%; font-weight:700; color:#fff; flex:none; letter-spacing:-.02em;}
+.av.s {width:22px; height:22px; font-size:.62rem;}
+.av.l {width:60px; height:60px; font-size:1.15rem; border-radius:18px;}
+
+/* ---------- who to ask ---------- */
+.zst-ask .person {display:flex; gap:1rem; align-items:center;}
+.zst-ask .name {font-size:1.4rem; font-weight:800; letter-spacing:-.01em;}
+.zst-ask .role {display:inline-flex; margin-top:.25rem; font-size:.78rem; font-weight:700; padding:.12rem .55rem;
+  border-radius:6px; background:#f1ecff; color:#6a4bff;}
+.zst-ask .reason {margin-top:1rem; color:var(--ink2); line-height:1.7; font-size:.98rem;}
+.zst-ask.primary {background: linear-gradient(160deg, #f4f0ff 0%, #ffffff 60%); border-color:rgba(106,75,255,.28);}
+
+/* ---------- sources ---------- */
+[class*="st-key-zcard_sources"] [data-testid="stWidgetLabel"] p {font-size:.82rem; color:var(--ink3);}
+[class*="st-key-zcard_sources"] [data-testid="stButtonGroup"] > div {flex-direction:column; flex-wrap:nowrap; gap:.45rem; width:100%;}
+[class*="st-key-zcard_sources"] [data-testid="stButtonGroup"] button {width:100%; max-width:100%; justify-content:flex-start;
+  height:auto; min-height:3rem; padding:.6rem .85rem; border-radius:12px; border:1px solid var(--line2);
+  background:var(--surface); text-align:left; transition: border-color .15s, background .15s, transform .15s;}
+[class*="st-key-zcard_sources"] [data-testid="stButtonGroup"] button * {white-space:normal !important; text-align:left;
+  font-weight:600; font-size:.92rem;}
+[class*="st-key-zcard_sources"] [data-testid="stButtonGroup"] button:hover {border-color:rgba(51,85,255,.45);
+  background:#fafbff; transform:translateX(2px);}
+[class*="st-key-zcard_sources"] [data-testid="stButtonGroup"] button > div,
+[class*="st-key-zcard_sources"] [data-testid="stButtonGroup"] button > div > span {justify-content:flex-start; width:100%;
+  gap:.6rem; align-items:center;}
+[class*="st-key-zcard_sources"] [data-testid="stButtonGroup"] button[aria-checked="true"] {background:var(--accent-soft);
+  border-color:rgba(51,85,255,.6); color:var(--accent-ink); box-shadow:0 0 0 3px rgba(51,85,255,.10);}
+[class*="st-key-zcard_sources"] [data-testid="stButtonGroup"] [data-testid="stIconMaterial"] {color:var(--accent);
+  font-size:1.2rem; width:30px; height:30px; border-radius:9px; background:var(--accent-soft); display:grid; place-items:center;}
+[class*="st-key-zcard_sources"] [data-testid="stButtonGroup"] button[aria-checked="true"] [data-testid="stIconMaterial"] {
+  background:var(--accent); color:#fff;}
+.zst-viewer-h {display:flex; align-items:center; gap:.6rem; margin-top:.4rem;}
+.zst-viewer-h .ttl {font-weight:750; font-size:1rem; line-height:1.4;}
+.zst-sub {font-size:.72rem; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--ink3);
+  margin:.2rem 0 .4rem 0; display:flex; align-items:center; gap:.4rem;}
+.zst-excerpt {white-space:pre-wrap; font-size:1rem; line-height:1.75; background:#fffbea; color:#3b3100;
+  padding:.85rem 1rem; border-radius:12px;}
+.zst-doc {white-space:pre-wrap; font-size:.9rem; line-height:1.75; max-height:380px; overflow-y:auto; color:var(--ink2);
+  background:var(--sunken); border-radius:12px; padding:.9rem 1rem;}
+.zst-excerpt mark, .zst-doc mark {background:#ffe066; color:var(--ink); padding:.05rem .15rem; border-radius:3px;
+  font-weight:700; box-shadow:0 0 0 2px #ffe066;}
+
+/* ---------- trail ---------- */
+.zst-trail {list-style:none; margin:0; padding:0; position:relative;}
+.zst-trail li {display:grid; grid-template-columns:28px 1fr auto; gap:.7rem; align-items:start; padding:.45rem 0;
+  position:relative; font-size:.93rem; line-height:1.5;}
+.zst-trail li:not(:last-child)::after {content:""; position:absolute; left:13px; top:2.05rem; bottom:-.45rem; width:2px;
+  background:var(--line2);}
+.zst-trail .step {width:28px; height:28px; border-radius:50%; background:var(--accent-soft); color:var(--accent);
+  display:grid; place-items:center; font-size:.78rem; font-weight:800;}
+.zst-trail li:last-child .step {background:var(--accent); color:#fff;}
+.zst-trail .lbl {padding-top:.18rem; color:var(--ink); font-weight:550;}
+.zst-trail .lbl small {display:block; color:var(--ink3); font-size:.8rem; font-weight:500;}
+.zst-trail .ms {padding-top:.2rem; color:var(--ink3); white-space:nowrap; font-variant-numeric:tabular-nums; font-size:.82rem;}
+
+/* ---------- sidebar ---------- */
+[data-testid="stSidebar"] {border-right:1px solid var(--line);}
+[data-testid="stSidebar"] h2 {font-size:.8rem; letter-spacing:.08em; text-transform:uppercase; color:var(--ink3);}
+
+/* ---------- empty / spinner ---------- */
+[data-testid="stSpinner"] {justify-content:center; padding:1.4rem 0; color:var(--ink2); font-weight:600;}
+@media (max-width: 1100px) {.zst-kpis {grid-template-columns: 1fr 1fr;}}
 </style>
 """
+
+FACT_RE = re.compile(
+    r"(\d{4}[/-]\d{1,2}[/-]\d{1,2}|\d{1,2}/\d{1,2}"
+    r"|\d+(?:\.\d+)?\s?(?:kW|V|A|U|%|円|万円|台|系統|名|営業日|日間|か月|ヶ月)(?![A-Za-z]))")
+BLANK_LINES = re.compile(r"\n\s*\n+")
+AVATAR_COLORS = ["#3355ff", "#0d9466", "#d9434f", "#6a4bff", "#d97706", "#0e7490", "#be185d"]
 
 
 def esc(x) -> str:
@@ -89,8 +364,29 @@ def md(body: str) -> None:
     st.markdown(body, unsafe_allow_html=True)
 
 
-def section(title: str) -> None:
-    md(f'<div class="zst-section">{esc(title)}</div>')
+def emphasize(text: str) -> str:
+    """Escaped text with dates / quantities wrapped in <span class="fact">."""
+    parts = FACT_RE.split(text or "")
+    return "".join(f'<span class="fact num">{esc(p)}</span>' if i % 2 else esc(p) for i, p in enumerate(parts))
+
+
+def initials(name: str) -> str:
+    parts = (name or "?").split()
+    if all(p.isascii() for p in parts):
+        return "".join(p[0] for p in parts[:2]).upper() or "?"
+    return parts[0][:2]
+
+
+def avatar(name: str, size: str = "s") -> str:
+    color = AVATAR_COLORS[sum(map(ord, name or "")) % len(AVATAR_COLORS)]
+    return (f'<span class="av {size}" style="background:linear-gradient(140deg,{color},{color}cc)">'
+            f'{esc(initials(name))}</span>')
+
+
+def card_head(title: str, ico: str, tone: str = "quote", count: str = "") -> str:
+    right = f'<span class="count">{esc(count)}</span>' if count else ""
+    return (f'<div class="zst-cardhead"><span class="tile {tone}">{icon(ico, 15)}</span>'
+            f'{esc(title)}{right}</div>')
 
 
 def doc_ref(doc_id: str, date: str | None, resp: AnswerResponse, lang: str) -> str:
@@ -101,95 +397,176 @@ def doc_ref(doc_id: str, date: str | None, resp: AnswerResponse, lang: str) -> s
     return esc(" · ".join(parts))
 
 
-# ---------------------------------------------------------------------------- header / timing
+# ---------------------------------------------------------------------------- page chrome
+def brand(lang: str) -> None:
+    md(f'<div class="zst-brand">{LOGO}<div><div class="name">{esc(t("page_title", lang))}</div>'
+       f'<div class="sub">{esc(t("hero_kicker", lang))}</div></div></div>')
+
+
+def hero(lang: str) -> None:
+    title = esc(t("hero_title", lang))
+    if lang == "ja":   # 「探す時間を、ゼロに。」: gradient on the payoff
+        title = title.replace("ゼロに。", "<em>ゼロに。</em>")
+    else:
+        title = title.replace("Zero", "<em>Zero</em>", 1)
+    lead = esc(t("hero_sub", lang)).replace("、", "、<br>", 1)   # JA: break at the clause, not mid-word
+    md(f'<div class="zst-hero zr"><span class="zst-kicker"><span class="dot"></span>{esc(t("tagline", lang))}</span>'
+       f'<h1>{title}</h1><p class="lead">{lead}</p></div>')
+
+
+def kb_strip(company_name: str, role: str, lang: str, stats: dict) -> None:
+    if not stats.get("total"):
+        return
+    items = [f'<span class="item strong">{icon("database", 14)} {esc(company_name)}</span>',
+             f'<span class="item">{icon("shield", 14)} {esc(t("kb_visible", lang, role=role_label(role, lang), n=stats["visible"]))}</span>']
+    for src, n in sorted(stats["by_source"].items(), key=lambda kv: -kv[1]):
+        items.append(f'<span class="item"><b class="num">{n}</b> {esc(source_label(src, lang) or src)}</span>')
+    if stats.get("people"):
+        items.append(f'<span class="item">{icon("users", 14)} {esc(t("kb_people", lang, n=stats["people"]))}</span>')
+    md(f'<div class="zst-kb zr d2">{"".join(items)}</div>')
+
+
+def demo_card(item: dict, lang: str, compact: bool, active: bool) -> str:
+    cap = data.capability(item)
+    cls = "zst-demo" + (" compact" if compact else "") + (" active" if active else "")
+    role = esc(t("as_role", lang, role=role_label(item["role"], lang)))
+    if compact:
+        return (f'<div class="{cls}"><div class="cap"><span class="tile {cap}" style="width:22px;height:22px;border-radius:7px">'
+                f'{icon(CAP_ICONS[cap], 13)}</span>{esc(t("cap_" + cap, lang))}</div>'
+                f'<div class="q">{esc(item["question"])}</div></div>')
+    return (f'<div class="{cls}"><div class="cap"><span class="tile {cap}">{icon(CAP_ICONS[cap], 16)}</span>'
+            f'{esc(t("cap_" + cap, lang))}</div><div class="q">{esc(item["question"])}</div>'
+            f'<div class="role">{icon("user", 12)}{role}</div></div>')
+
+
 def badges(items: list[tuple[str, str]]) -> None:
     md('<div class="zst-badges">' + "".join(
         f'<span class="zst-badge {esc(cls)}">{esc(text)}</span>' for text, cls in items) + "</div>")
 
 
+# ---------------------------------------------------------------------------- KPI strip (timing)
 def timing(resp: AnswerResponse, lang: str) -> None:
-    cache = f'<span class="zst-badge cache">{esc(t("cached", lang))}</span>' if resp.cached else ""
-    md(f'<div class="zst-timing">⏱ <b>{esc(t("elapsed", lang, s=resp.elapsed_s))}</b>'
-       f'<span class="usual">{esc(t("usual", lang))}</span>{cache}</div>')
+    s = f"{resp.elapsed_s:.1f}"
+    headline = esc(t("elapsed", lang, s=resp.elapsed_s)).replace(s, f'<b class="num">{s}</b>', 1)
+    cache = f' <span class="zst-badge cache">{esc(t("cached", lang))}</span>' if resp.cached else ""
+    n_src, n_conf = len(source_ids(resp)), len(resp.card.conflicts)
+    n_search = sum(st_.n_results or 0 for st_ in resp.trail if st_.action == "search") or len(resp.hits)
+    n_steps = sum(1 for st_ in resp.trail if st_.action == "search")
+    unit = esc(t("kpi_unit", lang)) if lang == "ja" else ""
+    conf_hint = t("kpi_resolved" if n_conf else "kpi_no_conflict", lang)
+    conf_color = ' style="color:var(--old)"' if n_conf else ""
+    md(f'<div class="zst-kpis zr">'
+       f'<div class="zst-kpi speed"><div class="lbl">{icon("zap", 14)}{esc(t("kpi_time", lang))}{cache}</div>'
+       f'<div class="headline">{headline}</div>'
+       f'<div class="zst-bars">'
+       f'<span class="who">{esc(t("bar_ai", lang))}</span><span class="track"><span class="fill ai"></span></span>'
+       f'<span class="t num">{s}s</span>'
+       f'<span class="who">{esc(t("bar_manual", lang))}</span><span class="track"><span class="fill manual"></span></span>'
+       f'<span class="t muted">{esc(t("manual_time", lang))}</span></div></div>'
+       f'<div class="zst-kpi"><div class="lbl">{icon("file", 14)}{esc(t("kpi_sources", lang))}</div>'
+       f'<div class="val num">{n_src}<small>{unit}</small></div><div class="hint">{esc(t("kpi_cited", lang))}</div></div>'
+       f'<div class="zst-kpi"><div class="lbl">{icon("history", 14)}{esc(t("kpi_conflicts", lang))}</div>'
+       f'<div class="val num"{conf_color}>{n_conf}<small>{unit}</small></div><div class="hint">{esc(conf_hint)}</div></div>'
+       f'<div class="zst-kpi"><div class="lbl">{icon("search", 14)}{esc(t("kpi_searched", lang))}</div>'
+       f'<div class="val num">{n_search}<small>{unit}</small></div>'
+       f'<div class="hint">{esc(t("kpi_steps", lang, n=max(n_steps, 1)))}</div></div>'
+       f'</div>')
 
 
 # ---------------------------------------------------------------------------- card (E2)
 def answer_block(resp: AnswerResponse, lang: str) -> None:
     card = resp.card
     if card.restricted:
-        md(f'<div class="zst-restricted">🔒 {esc(t("restricted_title", lang))}</div>')
+        md(f'<div class="zst-restricted"><div class="lockring">{icon("lock", 24)}</div><div>'
+           f'<div class="ttl">{esc(t("restricted_title", lang))}</div>'
+           f'<div class="body">{esc(t("restricted_body", lang, role=role_label(resp.role, lang)))}</div></div></div>')
+        status = f'<span class="zst-status rs">{icon("lock", 14)}{esc(t("status_restricted", lang))}</span>'
     elif not card.found:
-        md(f'<div class="zst-notfound">🔎 {esc(t("not_found_title", lang))}</div>')
+        status = f'<span class="zst-status nf">{icon("search", 14)}{esc(t("not_found_title", lang))}</span>'
+    else:
+        status = f'<span class="zst-status ok">{icon("check", 14)}{esc(t("status_found", lang))}</span>'
     cls = "zst-answer restricted" if card.restricted else "zst-answer"
-    md(f'<div class="{cls}">{esc(card.answer)}</div>')
+    md(f'<div class="zst-card zst-answercard zr d1"><div class="zst-cardhead" style="margin-bottom:0">'
+       f'{icon("sparkle", 16)}{esc(t("answer", lang))}<span style="margin-left:auto">{status}</span></div>'
+       f'<div class="{cls}">{emphasize(card.answer)}</div></div>')
 
 
 def conflicts(resp: AnswerResponse, lang: str) -> None:
     if not resp.card.conflicts:
         return
-    section("⚠️ " + t("conflicts", lang))
+    rows = []
     for c in resp.card.conflicts:
-        md(f'<div class="zst-conflict"><div class="topic">{esc(c.topic)}</div><div class="row">'
-           f'<div class="old"><del>{esc(c.older.value)}</del>'
-           f'<span class="meta">{esc(t("older", lang))}: {doc_ref(c.older.doc_id, c.older.date, resp, lang)}</span></div>'
-           f'<div class="arrow">→</div>'
-           f'<div class="new"><strong>{esc(c.newer.value)}</strong>'
-           f'<span class="meta">{esc(t("newer", lang))}: {doc_ref(c.newer.doc_id, c.newer.date, resp, lang)}</span></div>'
-           f'</div></div>')
+        rows.append(
+            f'<div class="zst-conflict"><div class="topic">{esc(c.topic)}</div><div class="zst-tl">'
+            f'<div class="node old"><span class="tag">{esc(t("older", lang))} · {esc(t("superseded", lang))}</span>'
+            f'<div class="val num"><del>{esc(c.older.value)}</del></div>'
+            f'<div class="zst-meta">{doc_ref(c.older.doc_id, c.older.date, resp, lang)}</div></div>'
+            f'<div class="node new"><span class="tag">{esc(t("newer", lang))}</span>'
+            f'<div class="val num"><strong>{esc(c.newer.value)}</strong></div>'
+            f'<div class="zst-meta">{doc_ref(c.newer.doc_id, c.newer.date, resp, lang)}</div></div>'
+            f'</div></div>')
+    md(f'<div class="zst-card zr d2">{card_head(t("conflicts", lang), "history", "conflict")}{"".join(rows)}</div>')
 
 
 def decisions(resp: AnswerResponse, lang: str) -> None:
     if not resp.card.decisions:
         return
-    section("✅ " + t("decisions", lang))
-    md('<ul class="zst-list">' + "".join(
-        f'<li>{esc(d.text)} <span class="zst-meta">（{doc_ref(d.doc_id, d.date, resp, lang)}）</span></li>'
-        for d in resp.card.decisions) + "</ul>")
+    items = "".join(f'<li>{icon("check", 18)}<div>{emphasize(d.text)}'
+                    f'<span class="zst-meta ref">{doc_ref(d.doc_id, d.date, resp, lang)}</span></div></li>'
+                    for d in resp.card.decisions)
+    md(f'<div class="zst-card zr d3">{card_head(t("decisions", lang), "check", "actions", str(len(resp.card.decisions)))}'
+       f'<ul class="zst-list">{items}</ul></div>')
 
 
 def cautions(resp: AnswerResponse, lang: str) -> None:
     if not resp.card.cautions:
         return
-    section("⚠️ " + t("cautions", lang))
-    md("".join(f'<div class="zst-caution">{esc(c)}</div>' for c in resp.card.cautions))
+    items = "".join(f'<div class="zst-caution">{icon("alert", 17)}<div>{emphasize(c)}</div></div>'
+                    for c in resp.card.cautions)
+    md(f'<div class="zst-card zr d5">{card_head(t("cautions", lang), "alert", "conflict")}{items}</div>')
 
 
 def next_actions(resp: AnswerResponse, lang: str, nonce: int, draft_fn) -> None:
-    """Table (action / owner / due) + a draft-email button per row when `draft_fn` exists."""
+    """Task list (action / owner / due) + a draft-email button per row when `draft_fn` exists."""
     actions = resp.card.next_actions
     if not actions:
         return
-    section("➡️ " + t("next_actions", lang))
-    widths = [4, 2, 2, 3] if draft_fn else [5, 2, 2]
-    head = st.columns(widths, vertical_alignment="bottom")
-    for col, key in zip(head, ("col_action", "col_owner", "col_due")):
-        col.markdown(f'<div class="zst-th">{esc(t(key, lang))}</div>', unsafe_allow_html=True)
     drafts: dict = st.session_state.setdefault("drafts", {})
-    for i, a in enumerate(actions):
-        cols = st.columns(widths, vertical_alignment="center")
-        cols[0].markdown(f'<div class="zst-td">{esc(a.action)}</div>', unsafe_allow_html=True)
-        cols[1].markdown(f'<div class="zst-td">{esc(a.owner or t("unknown", lang))}</div>', unsafe_allow_html=True)
-        cols[2].markdown(f'<div class="zst-td">{esc(a.due or t("unknown", lang))}</div>', unsafe_allow_html=True)
-        if draft_fn and cols[3].button("✉️ " + t("draft_email", lang), key=f"draft_{nonce}_{i}"):
-            try:
-                drafts[(nonce, i)] = ("ok", draft_fn(resp, i))
-            except Exception as e:  # noqa: BLE001  (LLM down, index error…)
-                drafts[(nonce, i)] = ("err", str(e))
-        if (nonce, i) in drafts:
-            status, text = drafts[(nonce, i)]
-            if status == "ok":
-                with st.expander(t("draft_title", lang, action=a.action), expanded=True):
-                    st.code(text, language=None, wrap_lines=True)
-            else:
-                st.warning(t("draft_error", lang, err=text))
+    with st.container(key=f"zcard_actions_{nonce}"):
+        md(card_head(t("next_actions", lang), "tasks", "quote", str(len(actions))))
+        for i, a in enumerate(actions):
+            with st.container(key=f"zact_{nonce}_{i}"):
+                cols = st.columns([4, 1.7] if draft_fn else [1], vertical_alignment="center")
+                owner = a.owner or t("unknown", lang)
+                meta = (f'<span>{avatar(owner) if a.owner else icon("user", 14)}{esc(t("owner", lang))}: {esc(owner)}</span>'
+                        f'<span>{icon("calendar", 14)}{esc(t("due", lang))}: '
+                        f'<b class="num">{esc(a.due or t("unknown", lang))}</b></span>')
+                cols[0].markdown(f'<div class="zst-task"><span class="ring"></span><div>'
+                                 f'<div class="act">{esc(a.action)}</div><div class="meta">{meta}</div></div></div>',
+                                 unsafe_allow_html=True)
+                if draft_fn and cols[1].button(t("draft_email", lang), icon=":material/mail:",
+                                               key=f"draft_{nonce}_{i}", use_container_width=True):
+                    try:
+                        drafts[(nonce, i)] = ("ok", draft_fn(resp, i))
+                    except Exception as e:  # noqa: BLE001  (LLM down, index error…)
+                        drafts[(nonce, i)] = ("err", str(e))
+                if (nonce, i) in drafts:
+                    status, text = drafts[(nonce, i)]
+                    if status == "ok":
+                        with st.expander(t("draft_title", lang, action=a.action), expanded=True):
+                            st.code(text, language=None, wrap_lines=True)
+                    else:
+                        st.warning(t("draft_error", lang, err=text))
 
 
 def ask_who(resp: AnswerResponse, lang: str) -> None:
     a = resp.card.ask_who
     if not a:
         return
-    md(f'<div class="zst-ask"><div class="zst-section" style="margin-top:0">🙋 {esc(t("ask_who", lang))}</div>'
-       f'<span class="name">{esc(a.name)}</span><span class="role">{esc(a.role)}</span>'
+    primary = " primary" if not resp.card.found or resp.card.restricted else ""
+    md(f'<div class="zst-card zst-ask{primary} zr d2">{card_head(t("ask_who", lang), "users", "who")}'
+       f'<div class="person">{avatar(a.name, "l")}<div><div class="name">{esc(a.name)}</div>'
+       f'<span class="role">{esc(a.role)}</span></div></div>'
        f'<div class="reason">{esc(a.reason)}</div></div>')
 
 
@@ -204,60 +581,63 @@ def source_ids(resp: AnswerResponse) -> list[str]:
 
 def chip_label(doc_id: str, resp: AnswerResponse, lang: str) -> str:
     meta = data.doc_meta(doc_id, resp.hits)
-    icon = SOURCE_ICONS.get(meta.get("source", ""), "📄")
+    ico = SOURCE_ICONS.get(meta.get("source", ""), ":material/description:")
     bits = [meta.get("title") or short_id(doc_id), source_label(meta.get("source"), lang),
             short_date(meta.get("date"))]
-    return f"{icon} " + " · ".join(b for b in bits if b)
+    return f"{ico} " + " · ".join(b for b in bits if b)
 
 
 def sources(resp: AnswerResponse, lang: str, nonce: int) -> None:
     ids = source_ids(resp)
-    section("📎 " + t("sources", lang))
-    if not ids:
-        st.caption(t("no_sources", lang))
-        return
-    picked = st.pills(t("source_pick", lang), ids, selection_mode="single", key=f"src_{nonce}",
-                      format_func=lambda d: chip_label(d, resp, lang))
-    if picked:
-        doc_viewer(picked, resp, lang)
+    with st.container(key=f"zcard_sources_{nonce}"):
+        md(card_head(t("sources", lang), "file", "quote", str(len(ids)) if ids else ""))
+        if not ids:
+            st.caption(t("no_sources", lang))
+            return
+        picked = st.pills(t("source_pick", lang), ids, selection_mode="single", key=f"src_{nonce}",
+                          format_func=lambda d: chip_label(d, resp, lang))
+        if picked:
+            doc_viewer(picked, resp, lang)
 
 
 def doc_viewer(doc_id: str, resp: AnswerResponse, lang: str) -> None:
     meta = data.doc_meta(doc_id, resp.hits)
     text, full = data.read_doc(doc_id, resp.hits)
-    with st.expander(t("viewer_title", lang, title=meta.get("title") or doc_id), expanded=True):
-        if text is None:
-            st.info(t("doc_missing", lang))
-            return
-        quotes = [s.quote for s in resp.card.sources if s.doc_id == doc_id]
-        body, found = data.highlight(text, quotes)
-        if not full:
-            st.caption(t("snippet_only", lang))
-        elif found:
-            md(f'<div class="zst-excerpt">{data.excerpt(text, quotes)}</div>')
-        md(f'<div class="zst-doc">{body}</div>')
-        if quotes and not found:
-            st.caption(t("quote_not_found", lang))
+    if text is None:
+        st.info(t("doc_missing", lang))
+        return
+    quotes = [s.quote for s in resp.card.sources if s.doc_id == doc_id]
+    body, found = data.highlight(text, quotes)
+    if not full:
+        st.caption(t("snippet_only", lang))
+    elif found:
+        snippet = BLANK_LINES.sub("\n", data.excerpt(text, quotes) or "")
+        md(f'<div class="zst-sub">{icon("quote", 13)}{esc(t("viewer_quote", lang))}</div>'
+           f'<div class="zst-excerpt">{snippet}</div>')
+    md(f'<div class="zst-sub">{icon("file", 13)}{esc(t("viewer_title", lang, title=meta.get("title") or doc_id))}</div>'
+       f'<div class="zst-doc">{body}</div>')
+    if quotes and not found:
+        st.caption(t("quote_not_found", lang))
 
 
 # ---------------------------------------------------------------------------- trail (E4)
 def trail(resp: AnswerResponse, lang: str) -> None:
     if not resp.trail:
         return
-    section("🧭 " + t("trail", lang))
     rows = []
     for s in resp.trail:
         label = s.label_en if lang == "en" else s.label_ja
-        extra = f' · {esc(t("n_results", lang, n=s.n_results))}' if s.n_results is not None else ""
-        rows.append(f'<li><span>{s.step}. {esc(label)}{extra}</span>'
+        extra = f'<small>{esc(t("n_results", lang, n=s.n_results))}</small>' if s.n_results is not None else ""
+        rows.append(f'<li><span class="step">{s.step}</span><span class="lbl">{esc(label)}{extra}</span>'
                     f'<span class="ms">{esc(t("ms", lang, ms=s.ms))}</span></li>')
-    md('<ul class="zst-trail">' + "".join(rows) + "</ul>")
+    md(f'<div class="zst-card zr d4">{card_head(t("trail", lang), "compass", "quote")}'
+       f'<ul class="zst-trail">{"".join(rows)}</ul></div>')
 
 
 # ---------------------------------------------------------------------------- whole response
 def response(resp: AnswerResponse, lang: str, nonce: int, draft_fn) -> None:
     timing(resp, lang)
-    left, right = st.columns([3, 2], gap="large")
+    left, right = st.columns([3, 2], gap="medium")
     with left:
         answer_block(resp, lang)
         conflicts(resp, lang)

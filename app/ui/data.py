@@ -69,6 +69,37 @@ def demo_questions(company: str | None = None, path: Path = QUESTIONS_PATH) -> l
     return items
 
 
+def capability(item: dict) -> str:
+    """Which feature a demo question shows off: lock | conflict | who | actions | quote."""
+    if item.get("expect_restricted"):
+        return "lock"
+    if item.get("expect_conflict"):
+        return "conflict"
+    if item.get("expect_ask_who"):
+        return "who"
+    if any(w in item.get("question", "") for w in ("決定", "アクション", "decision", "action")):
+        return "actions"
+    return "quote"
+
+
+def kb_stats(company: str, role: str) -> dict:
+    """{total, visible, by_source{source: n visible}, people} for the hero strip; zeros when unavailable."""
+    out: dict = {"total": 0, "visible": 0, "by_source": {}, "people": 0}
+    if _corpus is None:
+        return out
+    try:
+        docs = [m for m in _corpus.load_index().values() if m.get("company") == company]
+        out["total"] = len(docs)
+        for m in docs:
+            if _corpus.allowed(m, company, role):
+                out["visible"] += 1
+                out["by_source"][m.get("source", "")] = out["by_source"].get(m.get("source", ""), 0) + 1
+        out["people"] = len(_corpus.people(company))
+    except Exception:  # noqa: BLE001  (no index yet, missing people.json…)
+        pass
+    return out
+
+
 # ---------------------------------------------------------------------------- documents
 def doc_meta(doc_id: str, hits: dict[str, dict]) -> dict:
     """title / source / date for a chip: from resp.hits, else corpus index, else the doc_id."""

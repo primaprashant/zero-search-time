@@ -75,6 +75,48 @@ LABELS: dict[str, dict[str, str]] = {
     "trail":             {"ja": "検索の経緯", "en": "Search trail"},
     "n_results":         {"ja": "{n}件", "en": "{n} hits"},
     "ms":                {"ja": "{ms} ms", "en": "{ms} ms"},
+    # hero + capabilities
+    "hero_kicker":       {"ja": "社内ナレッジ検索 AI", "en": "Company knowledge AI"},
+    "hero_title":        {"ja": "探す時間を、ゼロに。", "en": "Zero time spent searching."},
+    "hero_sub":          {"ja": "メール・議事録・仕様書・チャットを横断して、根拠つきの答えと次のアクションを数秒で。",
+                          "en": "Answers across mail, minutes, specs and chat — with sources and next steps, in seconds."},
+    "kb_docs":           {"ja": "{n}件の資料", "en": "{n} documents"},
+    "kb_people":         {"ja": "{n}名のメンバー", "en": "{n} people"},
+    "kb_visible":        {"ja": "{role}として閲覧可能: {n}件", "en": "Visible as {role}: {n}"},
+    "try_these":         {"ja": "まずはこちらを試してください", "en": "Try one of these"},
+    "try_next":          {"ja": "ほかの質問", "en": "More questions"},
+    "as_role":           {"ja": "{role}として", "en": "as {role}"},
+    "cap_conflict":      {"ja": "食い違いを検出", "en": "Spots conflicts"},
+    "cap_quote":         {"ja": "原文から引用", "en": "Quotes the source"},
+    "cap_actions":       {"ja": "決定事項とタスク", "en": "Decisions & tasks"},
+    "cap_who":           {"ja": "聞くべき人を提案", "en": "Finds who to ask"},
+    "cap_lock":          {"ja": "権限を守る", "en": "Respects permissions"},
+    "workspace":         {"ja": "ワークスペース", "en": "Workspace"},
+    "system":            {"ja": "システム", "en": "System"},
+    # answer dashboard
+    "kpi_time":          {"ja": "回答までの時間", "en": "Time to answer"},
+    "kpi_sources":       {"ja": "根拠資料", "en": "Sources cited"},
+    "kpi_conflicts":     {"ja": "食い違い", "en": "Conflicts"},
+    "kpi_searched":      {"ja": "検索した候補", "en": "Candidates read"},
+    "kpi_unit":          {"ja": "件", "en": ""},
+    "kpi_resolved":      {"ja": "最新の情報を採用", "en": "newest applied"},
+    "kpi_no_conflict":   {"ja": "矛盾なし", "en": "none found"},
+    "kpi_cited":         {"ja": "クリックで原文へ", "en": "click to open"},
+    "kpi_steps":         {"ja": "{n}ステップで検索", "en": "{n} search steps"},
+    "bar_ai":            {"ja": "探す時間ゼロ AI", "en": "Zero Search Time AI"},
+    "bar_manual":        {"ja": "手作業で探す", "en": "Searching by hand"},
+    "manual_time":       {"ja": "10–20分", "en": "10–20 min"},
+    "status_found":      {"ja": "資料で確認済み", "en": "Verified in documents"},
+    "status_notfound":   {"ja": "資料に記載なし", "en": "Not in the documents"},
+    "status_restricted": {"ja": "アクセス制限", "en": "Restricted"},
+    "restricted_body":   {"ja": "この情報は「{role}」の権限では閲覧できない資料にあります。制限付きの資料は検索にも回答にも使われていません。",
+                          "en": "This lives in documents the {role} role cannot open. Restricted documents were never searched or shown."},
+    "latest":            {"ja": "最新", "en": "Latest"},
+    "superseded":        {"ja": "古い情報", "en": "Superseded"},
+    "viewer_quote":      {"ja": "引用箇所", "en": "Cited passage"},
+    "viewer_full":       {"ja": "全文", "en": "Full document"},
+    "owner":             {"ja": "担当", "en": "Owner"},
+    "due":               {"ja": "期限", "en": "Due"},
     # notices
     "notice_no_corpus":  {"ja": "全文ビューアは未対応のため、検索スニペットを表示します",
                           "en": "Full-text viewer not available yet; snippets are shown instead"},
@@ -89,7 +131,8 @@ SOURCE_LABELS: dict[str, dict[str, str]] = {
     "chat":     {"ja": "チャット", "en": "Chat"},
     "memo":     {"ja": "メモ", "en": "Memo"},
 }
-SOURCE_ICONS = {"mail": "📧", "minutes": "📝", "proposal": "📄", "spec": "📐", "chat": "💬", "memo": "🗒️"}
+SOURCE_ICONS = {"mail": ":material/mail:", "minutes": ":material/event_note:", "proposal": ":material/slideshow:",
+                "spec": ":material/architecture:", "chat": ":material/forum:", "memo": ":material/sticky_note_2:"}
 
 ROLE_LABELS_EN = {"sales": "Sales", "tech": "Engineering", "manager": "Manager"}
 LANG_LABELS = {"ja": "日本語", "en": "English"}
