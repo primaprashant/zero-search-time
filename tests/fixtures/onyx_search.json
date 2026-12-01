@@ -1,0 +1,60 @@
+{
+  "results": [
+    {
+      "citation_id": 1,
+      "title": "Re: 納期変更のご相談",
+      "content": "鈴木様\nいつもお世話になっております。架空商事 山田です。\n先方の工事日程の都合により、納期を 2027/03/01 に変更することで承知いたしました。",
+      "link": "https://corpus.local/kakuu/mail-005",
+      "source_type": "ingestion_api",
+      "updated_at": "2026-11-18T05:05:00+00:00"
+    },
+    {
+      "citation_id": 2,
+      "title": "定例会議 議事録（2026/11/10）",
+      "content": "議題: 架空商事向けサーバーラック導入の進捗確認。\n決定事項: 納期は 2027/02/15 で合意。",
+      "link": "https://corpus.local/kakuu/min-002",
+      "source_type": "ingestion_api",
+      "updated_at": "2026-11-10T01:00:00+00:00"
+    },
+    {
+      "citation_id": 3,
+      "title": "見本工業様 納期のご連絡",
+      "content": "見本工業 田中様\nご発注いただいた制御盤の納期は 2027/01/20 となります。",
+      "link": "https://corpus.local/mihon/mail-001",
+      "source_type": "ingestion_api",
+      "updated_at": "2026-11-08T02:20:00+00:00"
+    },
+    {
+      "citation_id": 1,
+      "title": "Re: 納期変更のご相談",
+      "content": "社内の手配も合わせて調整いたします。\n山田 太郎（営業部）",
+      "link": "https://corpus.local/kakuu/mail-005",
+      "source_type": "ingestion_api",
+      "updated_at": "2026-11-18T05:05:00+00:00"
+    },
+    {
+      "citation_id": 4,
+      "title": "【社外秘】架空商事 価格条件メモ",
+      "content": "架空商事向けの値引き率は 12%（上限15%）とする。納期短縮の交渉材料には使わないこと。",
+      "link": "https://corpus.local/kakuu/memo-001",
+      "source_type": "ingestion_api",
+      "updated_at": "2026-11-15T08:00:00+00:00"
+    },
+    {
+      "citation_id": 5,
+      "title": "架空商事 サーバーラック設置仕様書 v2",
+      "content": "## 4. 設置要件\n### 4.1 搬入経路\n搬入経路は先方本社 1F 搬入口から貨物用エレベーターを使用する。エレベーター寸法は幅 1,500mm × 奥行 2,000mm。\n### 4.2 床荷重\nサーバールームの床荷重は 1,000kg/m² 以上を確認済み。\n### 4.3 電源要件\n各ラックに 200V / 30A × 2系統（冗長構成）を供給する。1ラックあたり最大 12kW、ラックサイズは 42U。分電盤は先方手配。UPS は既設のものを利用し、容量に余裕がない場合は追加見積とする。\n### 4.4 空調\n冷却能力はラックあたり 12kW 相当を確保すること。ホットアイル／コールドアイルを分離する。冷却能力はラックあたり 12kW 相当を確保すること。ホットアイル／コールドアイルを分離する。冷却能力はラックあたり 12kW 相当を確保すること。ホットアイル／コールドアイルを分離する。冷却能力はラックあたり 12kW 相当を確保すること。ホットアイル／コールドアイルを分離する。冷却能力はラックあたり 12kW 相当を確保すること。ホットアイル／コールドアイルを分離する。冷却能力はラックあたり 12kW 相当を確保すること。ホットアイル／コールドアイルを分離する。冷却能力はラックあたり 12kW 相当を確保すること。ホットアイル／コールドアイルを分離する。冷却能力はラックあたり 12kW 相当を確保すること。ホットアイル／コールドアイルを分離する。",
+      "link": "https://corpus.local/kakuu/spec-002",
+      "source_type": "ingestion_api",
+      "updated_at": "2026-11-12T00:30:00+00:00"
+    },
+    {
+      "citation_id": 6,
+      "title": "Onyx 紹介ドキュメント",
+      "content": "This document is not from our corpus and has no corpus.local link.",
+      "link": null,
+      "source_type": "file",
+      "updated_at": null
+    }
+  ]
+}
