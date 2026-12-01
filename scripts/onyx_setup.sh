@@ -13,6 +13,15 @@ WAIT_SECS="${ONYX_WAIT_SECS:-1800}"
 command -v docker >/dev/null || { echo "docker not found: install Docker Desktop or OrbStack (>= 16 GB memory)" >&2; exit 1; }
 docker info >/dev/null 2>&1 || { echo "docker daemon not running: start Docker Desktop / OrbStack" >&2; exit 1; }
 
+# 0. An Onyx stack already running from elsewhere (e.g. the official installer in ~/.config/onyx/deployment)
+#    shares the compose project name "onyx": never recreate it with our config (different secrets/ports).
+other="$(docker ps --filter label=com.docker.compose.project=onyx --format '{{.Label "com.docker.compose.project.working_dir"}}' | sort -u | grep -vx "$COMPOSE_DIR" || true)"
+if [ -n "$other" ]; then
+  echo "An Onyx stack is already running from: $other — leaving it alone."
+  echo "Version: $(curl -s -m 5 http://localhost:3000/api/version || echo unreachable)"
+  exit 0
+fi
+
 # 1. Clone (or verify) the pinned release.
 if [ -d "$ONYX_DIR/.git" ]; then
   have="$(git -C "$ONYX_DIR" describe --tags --exact-match 2>/dev/null || echo unknown)"
