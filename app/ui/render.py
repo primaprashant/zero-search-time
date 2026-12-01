@@ -663,7 +663,7 @@ def create_speech(resp: AnswerResponse, lang: str, nonce: int) -> None:
     clear_speech()
     try:
         with st.spinner(t("speech_preparing", lang)):
-            audio = voice.synthesize_wav(resp.card.answer, language=resp.lang)
+            audio = voice.speak(resp.card.answer, language=resp.lang)
     except voice.VoiceError:
         st.session_state.speech_error = t("voice_unavailable", lang)
     else:

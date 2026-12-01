@@ -4,7 +4,7 @@ The `voice/` package (branch `e/voice`) exposes the voice backend: STT, TTS, int
 
 This document asks the UI and Backend owners to connect the chat app to it. We propose **two phases**. The app UI is Streamlit (`app/ui/streamlit_app.py`), which handles "record, then reply" well but not streaming audio with mid-speech interruption.
 
-- **Phase 1:** turn-based voice, buildable inside Streamlit today.
+- **Phase 1:** turn-based voice, buildable inside Streamlit today. **Status: a first version is implemented on `e/voice`** (mic under the search bar, `voice.listen` / `voice.speak`; see `CONNECTING.md` §4). Please review it rather than starting from scratch.
 - **Phase 2:** real-time voice with streaming playback and barge-in.
 
 Only the answer text (`card.answer`) is spoken. Citations and other card fields are shown on screen, not read aloud.

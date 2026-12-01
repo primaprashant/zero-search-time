@@ -120,14 +120,14 @@ def test_microphone_is_in_the_question_bar():
 
 def test_voice_turn_transcribes_answers_and_speaks(monkeypatch):
     calls = {}
-    monkeypatch.setattr(voice, "transcribe", lambda wav: "架空商事案件の納期は？")
+    monkeypatch.setattr(voice, "listen", lambda wav: "架空商事案件の納期は？")
     audio = wav_bytes()
 
     def synthesize(text, language=None):
         calls.update(text=text, language=language)
         return audio
 
-    monkeypatch.setattr(voice, "synthesize_wav", synthesize)
+    monkeypatch.setattr(voice, "speak", synthesize)
     at = run_app()
     at.audio_input(key="voice_input").upload("question.wav", b"RIFF test", "audio/wav").run()
     assert not at.exception, at.exception
@@ -146,7 +146,7 @@ def test_voice_turn_transcribes_answers_and_speaks(monkeypatch):
 def test_listen_button_synthesizes_only_main_answer(monkeypatch):
     audio = wav_bytes()
     calls = []
-    monkeypatch.setattr(voice, "synthesize_wav", lambda text, language=None: calls.append((text, language)) or audio)
+    monkeypatch.setattr(voice, "speak", lambda text, language=None: calls.append((text, language)) or audio)
     at = ask(run_app(), "架空商事案件の納期は？")
     answer = at.session_state["resp"].card.answer
     at.button(key=f"listen_{at.session_state['nonce']}").click().run()
@@ -156,7 +156,7 @@ def test_listen_button_synthesizes_only_main_answer(monkeypatch):
 
 
 def test_empty_voice_recording_keeps_typed_question(monkeypatch):
-    monkeypatch.setattr(voice, "transcribe", lambda wav: "")
+    monkeypatch.setattr(voice, "listen", lambda wav: "")
     at = run_app()
     at.session_state["question"] = "入力した質問"
     at.audio_input(key="voice_input").upload("question.wav", b"RIFF test", "audio/wav").run()
@@ -167,8 +167,8 @@ def test_empty_voice_recording_keeps_typed_question(monkeypatch):
 
 
 def test_new_voice_turn_stops_previous_playback(monkeypatch):
-    monkeypatch.setattr(voice, "synthesize_wav", lambda text, language=None: wav_bytes())
-    monkeypatch.setattr(voice, "transcribe", lambda wav: "架空商事案件の納期は？")
+    monkeypatch.setattr(voice, "speak", lambda text, language=None: wav_bytes())
+    monkeypatch.setattr(voice, "listen", lambda wav: "架空商事案件の納期は？")
     at = run_app()
     at.audio_input(key="voice_input").upload("first.wav", b"RIFF first", "audio/wav").run()
     assert at.session_state["speech_audio"] is not None
@@ -176,7 +176,7 @@ def test_new_voice_turn_stops_previous_playback(monkeypatch):
     def unavailable(wav):
         raise voice.VoiceError("server unavailable")
 
-    monkeypatch.setattr(voice, "transcribe", unavailable)
+    monkeypatch.setattr(voice, "listen", unavailable)
     at.audio_input(key="voice_input").upload("second.wav", b"RIFF second", "audio/wav").run()
     assert at.session_state["speech_audio"] is None
     assert at.session_state["resp"] is not None
@@ -187,7 +187,7 @@ def test_voice_failures_do_not_break_text_search(monkeypatch):
     def unavailable(*args, **kwargs):
         raise voice.VoiceError("server unavailable")
 
-    monkeypatch.setattr(voice, "transcribe", unavailable)
+    monkeypatch.setattr(voice, "listen", unavailable)
     at = run_app()
     at.audio_input(key="voice_input").upload("question.wav", b"RIFF test", "audio/wav").run()
     assert not at.exception, at.exception
@@ -195,7 +195,7 @@ def test_voice_failures_do_not_break_text_search(monkeypatch):
 
     ask(at, "架空商事案件の納期は？")
     assert at.session_state["resp"] is not None
-    monkeypatch.setattr(voice, "synthesize_wav", unavailable)
+    monkeypatch.setattr(voice, "speak", unavailable)
     at.button(key=f"listen_{at.session_state['nonce']}").click().run()
     assert not at.exception, at.exception
     assert at.session_state["resp"] is not None

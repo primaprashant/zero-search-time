@@ -122,9 +122,10 @@ After adding or editing docs in `corpus/<company>/`: `make ingest`, or the **再
 
 ## Optional voice input and spoken answers
 
-Start the STT/TTS services described in [voice/README.md](voice/README.md), then run Streamlit on that same PC.
-The defaults are `http://127.0.0.1:8178` for STT and `http://127.0.0.1:8082` for TTS; the `VOICE_*` values in
-`.env.example` override them. No voice server is needed for text search.
+Start the voice services described in [voice/README.md](voice/README.md). With `VOICE_TRANSPORT=auto` (the default),
+Streamlit uses direct HTTP when STT/TTS are reachable and otherwise connects to `VOICE_GATEWAY_URL`. When Streamlit runs
+on a different PC, set that URL to `ws://<voice-host-ip>:8765` and run the gateway with `--brain app`; no direct access to
+ports 8178/8082 is needed. All settings are in `.env.example`. No voice server is needed for text search.
 
 - Use the **microphone beside the question field** to dictate a question. Its transcript goes through the same answer
   pipeline and the main answer is played back. Recording again starts a new turn.
@@ -133,10 +134,10 @@ The defaults are `http://127.0.0.1:8178` for STT and `http://127.0.0.1:8082` for
 - Only `card.answer` is spoken. Citations, restricted source text, and document contents stay on screen.
 - If transcription or synthesis is unavailable, a warning is shown and text search continues to work.
 
-Remote browsers connect to Streamlit, not directly to the loopback STT/TTS ports. Keep those unauthenticated services
-on `127.0.0.1`; do not open ports 8178 or 8082 to the LAN. Microphone access requires HTTPS, except when the browser
-and Streamlit are both on `localhost`. The optional WebSocket gateway is documented in
-[voice/CONNECTING.md](voice/CONNECTING.md), but this turn-based UI does not require it.
+Remote browsers connect to Streamlit, never directly to STT/TTS. Keep those unauthenticated services on `127.0.0.1`;
+do not open ports 8178 or 8082 to the LAN. Microphone access requires HTTPS, except when the browser and Streamlit are
+both on `localhost`. Gateway setup, security limits, and the single-client limitation are covered in
+[voice/CONNECTING.md](voice/CONNECTING.md).
 
 ## Demo (plan §8)
 

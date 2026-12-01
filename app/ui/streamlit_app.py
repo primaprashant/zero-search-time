@@ -125,7 +125,7 @@ if ss.voice_pending:
     recording = ss.get("voice_input")
     try:
         with st.spinner(t("transcribing", lang)):
-            transcript = voice.transcribe(recording.getvalue()) if recording is not None else ""
+            transcript = voice.listen(recording.getvalue()) if recording is not None else ""
     except voice.VoiceError:
         ss.voice_error = t("voice_unavailable", lang)
     else:

@@ -5,5 +5,5 @@ pydantic>=2
 rank-bm25
 python-dotenv
 pyyaml
-websockets>=13
+websockets>=13        # voice/ gateway transport
 pytest
