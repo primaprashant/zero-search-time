@@ -17,6 +17,11 @@ from app.decision.cache import cached_answer  # noqa: E402
 from app.ui import data, render  # noqa: E402
 from app.ui.labels import LANG_LABELS, role_label, t  # noqa: E402
 
+try:   # voice/ is optional: without it the UI is text-only
+    import voice  # noqa: E402
+except ImportError:
+    voice = None
+
 ROLES = ["sales", "tech", "manager"]
 BACKEND_NAMES = {"stub": "Stub", "bm25": "BM25", "onyx": "Onyx"}
 
@@ -36,6 +41,9 @@ ss.setdefault("ctx", None)
 ss.setdefault("nonce", 0)
 ss.setdefault("pending", False)
 ss.setdefault("error", None)
+ss.setdefault("voice_reply", False)   # the current question came from the mic -> speak the answer
+ss.setdefault("voice_wav", None)      # (nonce, wav) of the spoken answer
+ss.setdefault("voice_error", None)
 DRAFT_FN = getattr(decision, "draft_followup", None)
 
 
@@ -43,17 +51,35 @@ DRAFT_FN = getattr(decision, "draft_followup", None)
 def clear_answer() -> None:
     ss.resp, ss.ctx, ss.error = None, None, None
     ss.drafts = {}
+    ss.voice_wav = None
 
 
 def submit() -> None:
-    ss.pending = True
+    ss.pending, ss.voice_reply = True, False
+
+
+def ask_by_voice() -> None:
+    """Mic recording -> STT (voice.listen) -> the normal question flow; the answer is then spoken."""
+    rec = ss.get("voice_rec")
+    ss.voice_error = None
+    if rec is None:
+        return
+    try:
+        text = voice.listen(rec.getvalue())
+    except voice.VoiceError as e:
+        ss.voice_error = t("voice_error", ss.lang, err=e)
+        return
+    if not text:
+        ss.voice_error = t("voice_empty", ss.lang)
+        return
+    ss.question, ss.pending, ss.voice_reply = text, True, True
 
 
 def ask_demo(item: dict) -> None:
     if ss.role != item["role"] or ss.company != item["company"]:
         clear_answer()
     ss.company, ss.role, ss.question = item["company"], item["role"], item["question"]
-    ss.pending = True
+    ss.pending, ss.voice_reply = True, False
 
 
 # ---------------------------------------------------------------------------- sidebar (system / ops)
@@ -131,6 +157,13 @@ with st.container(key="searchbar"):
                      on_change=submit, label_visibility="collapsed")
     b_col.button(t("ask", lang), type="primary", on_click=submit, use_container_width=True, key="ask")
 
+if voice is not None:
+    with st.container(key="voicebar"):
+        st.audio_input(t("voice_ask", lang), key="voice_rec", sample_rate=16000, on_change=ask_by_voice,
+                       help=t("voice_ask_help", lang))
+    if ss.voice_error:
+        st.warning(ss.voice_error)
+
 render.search_support(lang)
 if not has_answer:
     render.kb_strip(company_name, role, lang, data.kb_stats(company, role))
@@ -160,3 +193,18 @@ if ss.error:
     st.error(t("answer_error", lang, err=ss.error))
 elif ss.resp is not None:
     render.response(ss.resp, lang, ss.nonce, DRAFT_FN)
+
+# ---------------------------------------------------------------------------- spoken answer (after the text is on screen)
+if voice is not None and ss.resp is not None and ss.voice_reply:
+    fresh = ss.voice_wav is None or ss.voice_wav[0] != ss.nonce
+    if fresh:
+        with st.spinner(t("voice_speaking", lang)):
+            try:
+                ss.voice_wav = (ss.nonce, voice.speak(ss.resp.card.answer))
+            except voice.VoiceError as e:
+                ss.voice_reply = False
+                st.warning(t("voice_error", lang, err=e))
+    if ss.voice_wav is not None and ss.voice_wav[0] == ss.nonce:
+        with st.container(key="voiceanswer"):
+            st.caption(t("voice_answer", lang))
+            st.audio(ss.voice_wav[1], format="audio/wav", autoplay=fresh)

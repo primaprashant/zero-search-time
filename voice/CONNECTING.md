@@ -12,7 +12,7 @@ These rules describe how a client on another PC (the chat app UI or backend) rea
 
 **Rule: external clients connect only to the gateway (`ws://<voice-host>:8765`).** STT and TTS stay local to the voice server PC.
 
-As a result, `voice.Gateway` works from another PC. `voice.transcribe`, `voice.synthesize` and `voice.VoiceSession` call STT/TTS directly, so they work only on the voice server PC unless you also open 8178/8082 (see §5).
+As a result, `voice.Gateway`, `voice.listen` and `voice.speak` work from another PC (the last two pick the gateway automatically; see §4). `voice.transcribe`, `voice.synthesize` and `voice.VoiceSession` call STT/TTS directly, so they work only on the voice server PC unless you also open 8178/8082 (see §5).
 
 ## 2. Voice server PC (one-time setup)
 
@@ -80,24 +80,48 @@ Wire format summary:
 
 On `interrupted`, the client must drop any queued playback audio.
 
-## 4. Rules for the chat app UI
+## 4. Rules for the chat app UI (implemented)
 
-The same rule applies to the chat app: **the browser never talks to the voice server PC directly.**
+The same rule applies to the chat app: **the browser never talks to the voice server PC directly.** The Streamlit server is the only voice client.
 
 ```
-Browser (mic / speaker)
-   │  WebSocket /ws/voice (same message format as the gateway)
+Browser (mic recording, audio player)
+   │  Streamlit (st.audio_input / st.audio)
    ▼
-Chat app backend
-   │  ws://<voice-host-ip>:8765   (VOICE_GATEWAY_URL)
+Chat app server: app/ui/streamlit_app.py → voice.listen() / voice.speak()
+   │  VOICE_TRANSPORT=gateway → ws://<voice-host-ip>:8765   (VOICE_GATEWAY_URL)
+   │  VOICE_TRANSPORT=direct  → http://…:8178 / :8082     (same PC, or §5)
    ▼
 Voice server PC: gateway :8765 → STT :8178 / TTS :8082 (local only)
 ```
 
-- The backend holds `VOICE_GATEWAY_URL` and relays frames between the browser and the gateway.
-- The browser only needs the backend's address. No extra firewall rules are needed on the client side.
-- Browsers allow microphone access only on `https://` or `http://localhost`. Serve the chat app over HTTPS, or open it on the same machine as the browser, when using the mic.
-- See `INTEGRATION_REQUEST.md` for the UI and backend work items.
+How it works in the UI:
+
+1. The user records a question with the "Ask by voice" mic under the search bar (16 kHz WAV).
+2. `voice.listen(wav)` transcribes it. The text becomes the question, and the normal answer flow runs.
+3. The answer card is shown first. Then `voice.speak(card.answer)` synthesizes only the answer text and plays it once with autoplay.
+4. Typed questions and demo buttons are not spoken.
+
+Settings on the chat app server (`.env`):
+
+```ini
+VOICE_TRANSPORT=auto                        # auto | direct | gateway
+VOICE_GATEWAY_URL=ws://<voice-host-ip>:8765
+```
+
+- `auto` (default) uses direct HTTP when STT and TTS answer, which is the case only on the voice server PC itself. Otherwise it uses the gateway. The choice is re-checked every 30 s.
+- From another PC, `auto` resolves to `gateway` with no extra firewall rules.
+- **The gateway must run with `-Brain app`.** With `echo` or `llm`, the gateway answers by itself.
+- Browsers allow microphone access only on `https://` or `http://localhost`. When the chat app is opened from another machine, serve it over HTTPS.
+
+Latency of one spoken turn (Radeon 860M):
+
+| Step | Gateway | Direct |
+|---|---|---|
+| STT of one sentence | about 1.7 s | about 0.5–1.3 s |
+| Answer audio ready | about the audio length (the gateway sends audio in real time) | about half the audio length (RTF 0.5–0.8) |
+
+Playback starts only when the whole answer audio has arrived, which is a limit of Streamlit. For streaming playback and mid-speech interruption, see Phase 2 in `INTEGRATION_REQUEST.md`.
 
 ## 5. Optional: exposing STT/TTS directly
 

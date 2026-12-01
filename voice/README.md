@@ -14,6 +14,7 @@ voice/
 ├── __main__.py      動作確認コマンド（python -m voice ...）
 ├── client.py        STT / TTS の HTTP クライアント、Gateway（WebSocket）
 ├── session.py       VoiceSession（TTS の割り込み、次の入力）
+├── turn.py          listen / speak（1往復。直接 HTTP かゲートウェイ経由かを自動で選ぶ。チャット UI が使う）
 ├── config.py        VOICE_* 環境変数
 ├── requirements.txt
 └── tests/test_voice.py
@@ -57,6 +58,7 @@ VOICE_TTS_URL=http://127.0.0.1:8082
 VOICE_TTS_VOICE=ono_anna
 VOICE_GATEWAY_URL=ws://127.0.0.1:8765
 VOICE_LANGUAGE=ja                 # STT と TTS の言語。auto にすると STT が言語を自動判定
+VOICE_TRANSPORT=auto              # listen / speak の経路: auto / direct / gateway
 ```
 
 別の PC から使う場合は [`CONNECTING.md`](CONNECTING.md) を参照してください（外部から接続できるのはゲートウェイ :8765 だけです）。UI / Backend への依頼は [`INTEGRATION_REQUEST.md`](INTEGRATION_REQUEST.md) にあります。
@@ -124,6 +126,16 @@ stop = threading.Event()
 for pcm in voice.synthesize("…", cancel=stop):     # stop.set() すると次の音声で止まり、通信も閉じる
     ...
 ```
+
+### 2-3b. 1往復：`listen` / `speak`（チャット UI 用）
+
+```python
+text = voice.listen(wav)          # 録音 WAV -> 文字。聞き取れなければ ""
+wav  = voice.speak(answer_text)   # 文字 -> WAV 1ファイル（24 kHz）
+voice.transport()                 # "direct" か "gateway"
+```
+
+`VOICE_TRANSPORT=auto` の場合、STT と TTS に直接届けば HTTP を使い、届かなければゲートウェイ（:8765）を使います。別の PC から使う場合は、自動でゲートウェイ経由になります（[`CONNECTING.md`](CONNECTING.md) §4）。チャット画面（`app/ui/streamlit_app.py`）の「音声で質問」は、この2つを使っています。
 
 ### 2-4. 割り込み：`VoiceSession`（ゲートウェイを使わない場合）
 

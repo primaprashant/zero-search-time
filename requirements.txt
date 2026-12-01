@@ -1,6 +1,7 @@
 streamlit
 openai
 httpx
+websockets>=13        # voice/ gateway transport
 pydantic>=2
 rank-bm25
 python-dotenv

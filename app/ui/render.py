@@ -131,6 +131,7 @@ CSS = """
 /* ---------- search bar ---------- */
 .st-key-searchbar {max-width:900px; margin:0 auto; background:var(--surface); border:1px solid var(--line2);
   border-radius:16px; padding:7px 7px 7px 12px; box-shadow:var(--shadow-lg); transition:box-shadow .14s, border-color .14s;}
+.st-key-voicebar, .st-key-voiceanswer {max-width:900px; margin:0 auto;}
 .st-key-searchbar:focus-within {border-color:var(--accent); box-shadow:0 0 0 4px var(--accent-soft);}
 .st-key-searchbar [data-testid="stTextInputRootElement"], .st-key-searchbar [data-baseweb="input"],
 .st-key-searchbar [data-baseweb="base-input"] {border:none !important; background:transparent !important; box-shadow:none !important;}

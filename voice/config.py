@@ -14,6 +14,7 @@ class Settings:
     VOICE_TTS_VOICE: str = "ono_anna"
     VOICE_GATEWAY_URL: str = "ws://127.0.0.1:8765"
     VOICE_LANGUAGE: str = "ja"
+    VOICE_TRANSPORT: str = "auto"      # auto | direct | gateway (see voice/turn.py)
 
 
 def _load() -> Settings:
