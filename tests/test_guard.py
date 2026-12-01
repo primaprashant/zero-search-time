@@ -149,3 +149,15 @@ def test_other_companys_restricted_value_not_planted_for_this_company(basic):
     card = AnswerCard(answer="8% です", found=True)
     assert guard.final_check(_resp(card, company="kakuu", role="tech")).card.restricted is False
     assert guard.final_check(_resp(card, company="mihon", role="tech", hits=())).card.restricted is True
+
+
+def test_filter_hits_uses_index_not_hit_fields(basic):
+    forged = {**_hit("kakuu/memo-001"), "access": "all"}           # hit claims "all"; index says manager
+    hits = [_hit("kakuu/mail-001"), forged, _hit("mihon/mail-001"), _hit("kakuu/made-up-1")]
+    assert [h["doc_id"] for h in guard.filter_hits(hits, "kakuu", "tech")] == ["kakuu/mail-001"]
+    assert [h["doc_id"] for h in guard.filter_hits(hits, "kakuu", "manager")] == ["kakuu/mail-001", "kakuu/memo-001"]
+
+
+def test_filter_hits_no_index_passthrough(no_index):
+    hits = [_hit("kakuu/memo-001")]
+    assert guard.filter_hits(hits, "kakuu", "tech") == hits

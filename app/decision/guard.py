@@ -7,6 +7,9 @@ count_restricted(query, company, role) -> int
     The ratio matters: 「保守契約の条件は誰に聞けばいい？」 matches the manager memo on 契約/条件 about as
     well as the visible mail-006 (ratio 1.1) and must not be flagged; 「値引き率は？」 is 3.9x.
 
+filter_hits(hits, company, role) -> hits
+    (a) before the LLM: keep only hits whose index.json entry is allowed (C's card.visible_hits).
+
 final_check(resp) -> AnswerResponse
     (a) drop every hit / source / related doc / decision / conflict whose doc isn't
         corpus.allowed(meta, resp.company, resp.role) (unknown doc_ids included).
@@ -128,6 +131,20 @@ def _card_text(card: AnswerCard) -> str:
 def leaked_values(card: AnswerCard, company: Company, role: Role) -> set[str]:
     planted = planted_values(company, role)
     return set(value_tokens(_card_text(card)) & planted) if planted else set()
+
+
+# --- (a) before the LLM ----------------------------------------------------------------------
+
+def filter_hits(hits: list, company: Company, role: Role) -> list:
+    """Keep only hits whose doc (per index.json, not the hit's own fields) is allowed for company+role.
+    C's card.visible_hits() calls this before the LLM sees any evidence."""
+    index = _index_or_none()
+    if index is None:
+        return list(hits)
+    kept = [h for h in hits if corpus.allowed(index.get(h.get("doc_id", "")), company, role)]
+    if len(kept) < len(hits):
+        log.warning("guard: dropped %d hit(s) not allowed for %s/%s", len(hits) - len(kept), company, role)
+    return kept
 
 
 # --- final check ---------------------------------------------------------------------------
