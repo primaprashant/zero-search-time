@@ -1,0 +1,4 @@
+httpx
+python-dotenv
+websockets>=13
+pytest
