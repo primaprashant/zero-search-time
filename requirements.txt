@@ -1,8 +1,9 @@
-streamlit
+streamlit>=1.40
 openai
 httpx
 pydantic>=2
 rank-bm25
 python-dotenv
 pyyaml
+websockets>=13
 pytest

@@ -1,6 +1,8 @@
 import dataclasses
+import io
 import os
 import sys
+import wave
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -12,6 +14,7 @@ from streamlit.testing.v1 import AppTest  # noqa: E402
 
 from app import config  # noqa: E402
 from app.ui import data  # noqa: E402
+import voice  # noqa: E402
 
 APP = os.path.join(ROOT, "app", "ui", "streamlit_app.py")
 
@@ -96,6 +99,108 @@ def test_english_labels():
     at.radio(key="lang").set_value("en").run()
     page = html(ask(at, "架空商事案件の納期は？"))
     assert "Answered in" in page and "Latest" in page
+
+
+def wav_bytes() -> bytes:
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(24000)
+        w.writeframes(b"\x00\x00" * 240)
+    return out.getvalue()
+
+
+def test_microphone_is_in_the_question_bar():
+    at = run_app()
+    mic = at.audio_input(key="voice_input")
+    assert mic.label == "音声で質問"
+    assert mic.sample_rate == 16000
+
+
+def test_voice_turn_transcribes_answers_and_speaks(monkeypatch):
+    calls = {}
+    monkeypatch.setattr(voice, "transcribe", lambda wav: "架空商事案件の納期は？")
+    audio = wav_bytes()
+
+    def synthesize(text, language=None):
+        calls.update(text=text, language=language)
+        return audio
+
+    monkeypatch.setattr(voice, "synthesize_wav", synthesize)
+    at = run_app()
+    at.audio_input(key="voice_input").upload("question.wav", b"RIFF test", "audio/wav").run()
+    assert not at.exception, at.exception
+    assert at.text_input(key="question").value == "架空商事案件の納期は？"
+    resp = at.session_state["resp"]
+    assert resp is not None
+    assert calls == {"text": resp.card.answer, "language": resp.lang}
+    assert at.session_state["speech_audio"] == audio
+    assert at.session_state["speech_autoplay"] is False  # only the initial player run autoplayed
+
+    at.button(key=f"stop_speech_{at.session_state['nonce']}").click().run()
+    assert at.session_state["speech_audio"] is None
+    assert resp.question in html(at)  # stopping audio leaves the answer in place
+
+
+def test_listen_button_synthesizes_only_main_answer(monkeypatch):
+    audio = wav_bytes()
+    calls = []
+    monkeypatch.setattr(voice, "synthesize_wav", lambda text, language=None: calls.append((text, language)) or audio)
+    at = ask(run_app(), "架空商事案件の納期は？")
+    answer = at.session_state["resp"].card.answer
+    at.button(key=f"listen_{at.session_state['nonce']}").click().run()
+    assert not at.exception, at.exception
+    assert calls == [(answer, "ja")]
+    assert at.session_state["speech_audio"] == audio
+
+
+def test_empty_voice_recording_keeps_typed_question(monkeypatch):
+    monkeypatch.setattr(voice, "transcribe", lambda wav: "")
+    at = run_app()
+    at.session_state["question"] = "入力した質問"
+    at.audio_input(key="voice_input").upload("question.wav", b"RIFF test", "audio/wav").run()
+    assert not at.exception, at.exception
+    assert at.text_input(key="question").value == "入力した質問"
+    assert at.session_state["resp"] is None
+    assert any("聞き取れませんでした" in w.value for w in at.warning)
+
+
+def test_new_voice_turn_stops_previous_playback(monkeypatch):
+    monkeypatch.setattr(voice, "synthesize_wav", lambda text, language=None: wav_bytes())
+    monkeypatch.setattr(voice, "transcribe", lambda wav: "架空商事案件の納期は？")
+    at = run_app()
+    at.audio_input(key="voice_input").upload("first.wav", b"RIFF first", "audio/wav").run()
+    assert at.session_state["speech_audio"] is not None
+
+    def unavailable(wav):
+        raise voice.VoiceError("server unavailable")
+
+    monkeypatch.setattr(voice, "transcribe", unavailable)
+    at.audio_input(key="voice_input").upload("second.wav", b"RIFF second", "audio/wav").run()
+    assert at.session_state["speech_audio"] is None
+    assert at.session_state["resp"] is not None
+    assert any("文字での質問" in w.value for w in at.warning)
+
+
+def test_voice_failures_do_not_break_text_search(monkeypatch):
+    def unavailable(*args, **kwargs):
+        raise voice.VoiceError("server unavailable")
+
+    monkeypatch.setattr(voice, "transcribe", unavailable)
+    at = run_app()
+    at.audio_input(key="voice_input").upload("question.wav", b"RIFF test", "audio/wav").run()
+    assert not at.exception, at.exception
+    assert any("文字での質問" in w.value for w in at.warning)
+
+    ask(at, "架空商事案件の納期は？")
+    assert at.session_state["resp"] is not None
+    monkeypatch.setattr(voice, "synthesize_wav", unavailable)
+    at.button(key=f"listen_{at.session_state['nonce']}").click().run()
+    assert not at.exception, at.exception
+    assert at.session_state["resp"] is not None
+    assert at.session_state["speech_audio"] is None
+    assert any("文字での質問" in w.value for w in at.warning)
 
 
 def test_cached_badge(monkeypatch, tmp_path):

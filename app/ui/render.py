@@ -8,6 +8,7 @@ from pathlib import Path
 
 import streamlit as st
 
+import voice
 from app.schema import AnswerResponse
 from app.ui import data
 from app.ui.labels import SOURCE_ICONS, role_label, source_label, t
@@ -142,6 +143,20 @@ CSS = """
   min-height:52px; border-radius:11px; border:1px solid var(--accent); font-weight:700; font-size:1rem;
   background:var(--accent); box-shadow:none; transition:background .14s, border-color .14s;}
 .st-key-searchbar [data-testid="stBaseButton-primary"]:hover {border-color:var(--accent-ink); background:var(--accent-ink);}
+.st-key-searchbar [data-testid="stAudioInput"], .st-key-searchbar [data-testid="stAudioInput"] > div:last-child {
+  height:52px; min-height:52px; margin:0;}
+.st-key-searchbar [data-testid="stAudioInput"] > div:last-child {display:flex; align-items:center; justify-content:center;
+  padding:0; border:none; background:transparent;}
+.st-key-searchbar [data-testid="stAudioInput"] [data-testid="stElementToolbar"],
+.st-key-searchbar [data-testid="stAudioInputWaveSurfer"],
+.st-key-searchbar [data-testid="stAudioInput"] div:has(> [data-testid="stAudioInputWaveSurfer"]),
+.st-key-searchbar [data-testid="stAudioInputWaveformTimeCode"] {display:none !important;}
+.st-key-searchbar [data-testid="stAudioInput"] div:has(> [data-testid="stAudioInputActionButton"]) {
+  width:44px; height:44px; display:grid; place-items:center;}
+.st-key-searchbar [data-testid="stAudioInputActionButton"] {width:44px; height:44px; border-radius:11px; color:var(--ink2);}
+.st-key-searchbar [data-testid="stAudioInputActionButton"] svg {width:20px; height:20px;}
+.st-key-searchbar [data-testid="stAudioInputActionButton"]:hover {background:var(--accent-soft); color:var(--accent-ink);}
+[class*="st-key-speech_"] {max-width:600px; margin:.35rem 0 .2rem;}
 .zst-searchhelp {display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:.35rem .8rem;
   margin:.65rem auto 0; color:var(--ink3); font-size:.76rem;}
 .zst-searchhelp span {display:inline-flex; align-items:center; gap:.3rem;}
@@ -394,9 +409,13 @@ CSS = """
   .zst-hero h1 {font-size:2rem; line-height:1.45;}
   .zst-hero p.lead {font-size:.94rem; line-height:1.8;}
   .zst-kicker {font-size:.72rem;}
-  .st-key-searchbar [data-testid="stHorizontalBlock"] {flex-direction:column; gap:.4rem;}
-  .st-key-searchbar [data-testid="stColumn"] {width:100% !important; flex:1 1 100% !important;}
+  .st-key-searchbar [data-testid="stHorizontalBlock"] {display:grid; grid-template-columns:52px minmax(0,1fr); gap:.4rem;}
+  .st-key-searchbar [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {width:auto !important; min-width:0;
+    flex:none !important;}
+  .st-key-searchbar [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) {grid-column:1 / -1;}
   .st-key-searchbar input, .st-key-searchbar [data-testid="stBaseButton-primary"] {min-height:48px; height:48px;}
+  .st-key-searchbar [data-testid="stAudioInput"], .st-key-searchbar [data-testid="stAudioInput"] > div:last-child {
+    height:48px; min-height:48px;}
   .zst-searchhelp {justify-content:flex-start; padding:0 .25rem;}
   .zst-kb {justify-content:flex-start;}
   .zst-kpis {grid-template-columns:1fr;}
@@ -584,6 +603,44 @@ def timing(resp: AnswerResponse, lang: str) -> None:
        f'</div>')
 
 
+# ---------------------------------------------------------------------------- speech
+def clear_speech() -> None:
+    ss = st.session_state
+    ss.speech_audio, ss.speech_nonce = None, None
+    ss.speech_autoplay, ss.speech_error = False, None
+
+
+def create_speech(resp: AnswerResponse, lang: str, nonce: int) -> None:
+    """Prepare only the answer text for playback; never read citations or private source text."""
+    clear_speech()
+    try:
+        with st.spinner(t("speech_preparing", lang)):
+            audio = voice.synthesize_wav(resp.card.answer, language=resp.lang)
+    except voice.VoiceError:
+        st.session_state.speech_error = t("voice_unavailable", lang)
+    else:
+        ss = st.session_state
+        ss.speech_audio, ss.speech_nonce, ss.speech_autoplay = audio, nonce, True
+
+
+def speech_controls(resp: AnswerResponse, lang: str, nonce: int) -> None:
+    """User-initiated playback with native pause/seek and an explicit stop control."""
+    if st.button(t("listen", lang), icon=":material/volume_up:", key=f"listen_{nonce}"):
+        create_speech(resp, lang, nonce)
+    if st.session_state.speech_error:
+        st.warning(st.session_state.speech_error)
+    if st.session_state.speech_audio is None or st.session_state.speech_nonce != nonce:
+        return
+    with st.container(key=f"speech_{nonce}"):
+        player, stop = st.columns([5, 1], vertical_alignment="center", gap="small")
+        player.audio(st.session_state.speech_audio, format="audio/wav",
+                     autoplay=st.session_state.speech_autoplay)
+        stop.button(t("stop", lang), icon=":material/stop:", key=f"stop_speech_{nonce}",
+                    on_click=clear_speech, use_container_width=True)
+        # Autoplay only on the initiating run, not after selecting a source or changing a control.
+        st.session_state.speech_autoplay = False
+
+
 # ---------------------------------------------------------------------------- card (E2)
 def answer_block(resp: AnswerResponse, lang: str) -> None:
     card = resp.card
@@ -751,6 +808,7 @@ def response(resp: AnswerResponse, lang: str, nonce: int, draft_fn) -> None:
     left, right = st.columns([3, 2], gap="medium")
     with left:
         answer_block(resp, lang)
+        speech_controls(resp, lang, nonce)
         conflicts(resp, lang)
         decisions(resp, lang)
         next_actions(resp, lang, nonce, draft_fn)

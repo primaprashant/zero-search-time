@@ -11,6 +11,7 @@ if str(ROOT) not in sys.path:   # `streamlit run` puts app/ui on sys.path, not t
 
 import streamlit as st  # noqa: E402
 
+import voice  # noqa: E402
 import app.decision as decision  # noqa: E402
 from app import config  # noqa: E402
 from app.decision.cache import cached_answer  # noqa: E402
@@ -36,6 +37,13 @@ ss.setdefault("ctx", None)
 ss.setdefault("nonce", 0)
 ss.setdefault("pending", False)
 ss.setdefault("error", None)
+ss.setdefault("voice_pending", False)
+ss.setdefault("speak_after_answer", False)
+ss.setdefault("voice_error", None)
+ss.setdefault("speech_audio", None)
+ss.setdefault("speech_nonce", None)
+ss.setdefault("speech_autoplay", False)
+ss.setdefault("speech_error", None)
 DRAFT_FN = getattr(decision, "draft_followup", None)
 
 
@@ -43,16 +51,27 @@ DRAFT_FN = getattr(decision, "draft_followup", None)
 def clear_answer() -> None:
     ss.resp, ss.ctx, ss.error = None, None, None
     ss.drafts = {}
+    ss.speak_after_answer = False
+    ss.voice_error = None
+    render.clear_speech()
 
 
 def submit() -> None:
+    ss.speak_after_answer = False
     ss.pending = True
+
+
+def receive_voice() -> None:
+    ss.voice_pending = ss.get("voice_input") is not None
+    if ss.voice_pending:
+        render.clear_speech()  # a new turn must not leave the previous answer playing
 
 
 def ask_demo(item: dict) -> None:
     if ss.role != item["role"] or ss.company != item["company"]:
         clear_answer()
     ss.company, ss.role, ss.question = item["company"], item["role"], item["question"]
+    ss.speak_after_answer = False
     ss.pending = True
 
 
@@ -100,12 +119,30 @@ company, role = ss.company, ss.role
 if ss.ctx is not None and ss.ctx != (company, role):   # belt and braces for clear_answer()
     clear_answer()
 
-# ---------------------------------------------------------------------------- answer (computed before layout)
+# ------------------------------------------------- voice input + answer (computed before layout)
+if ss.voice_pending:
+    ss.voice_pending = False
+    recording = ss.get("voice_input")
+    try:
+        with st.spinner(t("transcribing", lang)):
+            transcript = voice.transcribe(recording.getvalue()) if recording is not None else ""
+    except voice.VoiceError:
+        ss.voice_error = t("voice_unavailable", lang)
+    else:
+        if transcript:
+            ss.question = transcript
+            ss.pending = True
+            ss.speak_after_answer = True
+        else:
+            ss.voice_error = t("voice_empty", lang)
+
 warning = None
 if ss.pending:
     ss.pending = False
+    speak_after_answer = ss.speak_after_answer
     question = (ss.question or "").strip()
     if not question:
+        ss.speak_after_answer = False
         warning = t("empty_question", lang)
     else:
         clear_answer()
@@ -116,6 +153,8 @@ if ss.pending:
                 ss.nonce += 1
             except Exception as e:  # noqa: BLE001  (backend not merged, LLM down…)
                 ss.error = f"{type(e).__name__}: {e}"
+        if ss.resp is not None and speak_after_answer:
+            render.create_speech(ss.resp, lang, ss.nonce)
 has_answer = ss.resp is not None or ss.error is not None
 
 # ---------------------------------------------------------------------------- hero + question
@@ -126,12 +165,16 @@ if not has_answer:
     render.hero(lang)
 
 with st.container(key="searchbar"):
-    q_col, b_col = st.columns([6, 1.15], vertical_alignment="center", gap="small")
+    q_col, mic_col, b_col = st.columns([6, 0.65, 1.15], vertical_alignment="center", gap="small")
     q_col.text_input(t("question", lang), key="question", placeholder=placeholder,
                      on_change=submit, label_visibility="collapsed")
+    mic_col.audio_input(t("voice_input", lang), sample_rate=16000, key="voice_input",
+                        on_change=receive_voice, label_visibility="collapsed")
     b_col.button(t("ask", lang), type="primary", on_click=submit, use_container_width=True, key="ask")
 
 render.search_support(lang)
+if ss.voice_error:
+    st.warning(ss.voice_error)
 if not has_answer:
     render.kb_strip(company_name, role, lang, data.kb_stats(company, role))
 if warning:

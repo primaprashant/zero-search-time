@@ -120,6 +120,24 @@ Delete the old line to keep the file tidy.) Teammates can point
 After adding or editing docs in `corpus/<company>/`: `make ingest`, or the **再インデックス** button in the sidebar
 (collapsed by default; open it with the `>` at the top left — it also shows the search/LLM/cache modes).
 
+## Optional voice input and spoken answers
+
+Start the STT/TTS services described in [voice/README.md](voice/README.md), then run Streamlit on that same PC.
+The defaults are `http://127.0.0.1:8178` for STT and `http://127.0.0.1:8082` for TTS; the `VOICE_*` values in
+`.env.example` override them. No voice server is needed for text search.
+
+- Use the **microphone beside the question field** to dictate a question. Its transcript goes through the same answer
+  pipeline and the main answer is played back. Recording again starts a new turn.
+- For a typed question, choose **Listen to answer**. Playback has native pause/seek controls and a **Stop** button.
+  Audio starts only after a recording or a click, never merely because a page loaded.
+- Only `card.answer` is spoken. Citations, restricted source text, and document contents stay on screen.
+- If transcription or synthesis is unavailable, a warning is shown and text search continues to work.
+
+Remote browsers connect to Streamlit, not directly to the loopback STT/TTS ports. Keep those unauthenticated services
+on `127.0.0.1`; do not open ports 8178 or 8082 to the LAN. Microphone access requires HTTPS, except when the browser
+and Streamlit are both on `localhost`. The optional WebSocket gateway is documented in
+[voice/CONNECTING.md](voice/CONNECTING.md), but this turn-based UI does not require it.
+
 ## Demo (plan §8)
 
 Pick 架空商事 + 営業 in the top bar and click the demo cards in order: Q1 納期 (conflict card) → Q2 電源要件
