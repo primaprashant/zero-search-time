@@ -105,7 +105,7 @@ b_col.button(t("ask", lang), type="primary", on_click=submit, use_container_widt
 demos = data.demo_questions(company)
 if demos:
     st.caption(t("demo_questions", lang))
-    per_row = min(len(demos), 5)
+    per_row = 3
     for start in range(0, len(demos), per_row):
         row = demos[start:start + per_row]
         for col, item in zip(st.columns(per_row), row):

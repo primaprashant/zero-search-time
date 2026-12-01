@@ -14,6 +14,11 @@ CSS = """
 <style>
 #MainMenu, footer, [data-testid="stToolbar"] {visibility: hidden;}
 .block-container {padding-top: 2.2rem; padding-bottom: 2rem; max-width: 1400px;}
+.stButton button * {white-space: normal !important; overflow: visible !important; text-overflow: clip !important;}
+.stButton button {min-height: 2.6rem;}
+[data-testid="stButtonGroup"] > div {flex-wrap: wrap; overflow-x: visible; row-gap: .4rem;}
+[data-testid="stButtonGroup"] button {max-width: 100%; height: auto;}
+[data-testid="stButtonGroup"] button * {white-space: normal !important; text-align: left;}
 .zst-title {font-size: 1.9rem; font-weight: 800; margin: 0;}
 .zst-tagline {color: #5b6472; margin: 0 0 .4rem 0;}
 .zst-badges {display: flex; flex-wrap: wrap; gap: .35rem; margin: .2rem 0 .6rem 0;}
