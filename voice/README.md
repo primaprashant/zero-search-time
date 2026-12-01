@@ -59,7 +59,7 @@ VOICE_GATEWAY_URL=ws://127.0.0.1:8765
 VOICE_LANGUAGE=ja                 # STT と TTS の言語。auto にすると STT が言語を自動判定
 ```
 
-別の PC から使う場合は、音声サーバー PC の LAN の IP を指定します（例: `http://192.168.1.20:8178`）。その場合、サーバーは `--host 0.0.0.0` で起動し、ファイアウォールでポートを開けてください。
+別の PC から使う場合は [`CONNECTING.md`](CONNECTING.md) を参照してください（外部から接続できるのはゲートウェイ :8765 だけです）。UI / Backend への依頼は [`INTEGRATION_REQUEST.md`](INTEGRATION_REQUEST.md) にあります。
 
 ### 1-3. 動作確認
 
