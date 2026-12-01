@@ -1,0 +1,66 @@
+{
+ "answer": "架空商事案件の納期は 2027/03/01 です（11/10 議事録の 2027/02/15 から変更）。",
+ "found": true,
+ "sources": [
+  {
+   "doc_id": "kakuu/mail-005",
+   "quote": "「納期を 2027/03/01 に変更することで承知いたしました。」"
+  },
+  {
+   "doc_id": "kakuu/min-002",
+   "quote": "納期は2027/02/15で合意。"
+  },
+  {
+   "doc_id": "kakuu/min-003",
+   "quote": "納期は 3月1日 で確定"
+  },
+  {
+   "doc_id": "kakuu/mail-999",
+   "quote": "納期は 2027/04/01"
+  }
+ ],
+ "related_docs": [
+  "kakuu/min-003",
+  "kakuu/chat-404",
+  "kakuu/min-003"
+ ],
+ "decisions": [
+  {
+   "text": "納期は 2027/03/01 で確定",
+   "doc_id": "kakuu/min-003",
+   "date": "2026-11-25"
+  },
+  {
+   "text": "幻の決定",
+   "doc_id": "kakuu/min-999",
+   "date": "2026-11-30"
+  }
+ ],
+ "cautions": [
+  "11/10 議事録の 2027/02/15 は古い情報です。"
+ ],
+ "conflicts": [
+  {
+   "topic": "納期",
+   "older": {
+    "doc_id": "kakuu/min-002",
+    "date": "2026-11-10",
+    "value": "2027/02/15"
+   },
+   "newer": {
+    "doc_id": "kakuu/mail-005",
+    "date": "2026-11-18",
+    "value": "2027/03/01"
+   }
+  }
+ ],
+ "next_actions": [
+  {
+   "action": "搬入経路の事前確認",
+   "owner": "高橋 健",
+   "due": null
+  }
+ ],
+ "ask_who": null,
+ "restricted": true
+}
