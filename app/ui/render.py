@@ -470,6 +470,180 @@ html, body {overflow-x:clip;}
   background:var(--accent); border-color:var(--accent); font-weight:700;}
 .st-key-zchat_form [data-testid="stBaseButton-primaryFormSubmit"]:hover {background:var(--accent-ink);
   border-color:var(--accent-ink);}
+
+/* ======================================================================== polish layer
+ * Depth via layered hairline shadows, one restrained accent wash, quiet motion. */
+:root {
+  --r-lg:14px; --r-md:11px; --r-sm:8px;
+  --line:#ece6eb; --canvas:#fbfafb;
+  --sh-xs:0 1px 0 rgba(40,34,41,.03), 0 1px 2px rgba(40,34,41,.04);
+  --sh-sm:0 1px 2px rgba(40,34,41,.04), 0 2px 6px -1px rgba(40,34,41,.05);
+  --sh-md:0 1px 2px rgba(40,34,41,.04), 0 8px 20px -6px rgba(40,34,41,.10), 0 2px 6px -2px rgba(40,34,41,.05);
+  --sh-lg:0 1px 2px rgba(40,34,41,.04), 0 18px 40px -12px rgba(146,27,71,.16), 0 6px 14px -6px rgba(40,34,41,.08);
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+[data-testid="stAppViewContainer"] {
+  background:
+    radial-gradient(900px 420px at 50% -120px, rgba(184,40,94,.075), transparent 70%),
+    radial-gradient(600px 300px at 88% 0, rgba(63,101,153,.05), transparent 70%),
+    var(--canvas);
+}
+.block-container {padding-top:1rem;}
+@keyframes zst-rise {from {opacity:0; transform:translateY(8px);} to {opacity:1; transform:none;}}
+@keyframes zst-fade {from {opacity:0;} to {opacity:1;}}
+
+/* top bar: quiet glass strip */
+.st-key-topbar {border-bottom:1px solid rgba(40,34,41,.07); padding-bottom:1rem;}
+.zst-brand .name {font-size:1.08rem; letter-spacing:-.01em;}
+.zst-brand .zst-logo {filter:drop-shadow(0 4px 10px rgba(184,40,94,.22));}
+.st-key-topbar [data-testid="stSelectbox"] [role="group"],
+.st-key-topbar [data-testid="stSelectbox"] [data-baseweb="select"] > div {border-color:var(--line2); box-shadow:var(--sh-xs);
+  border-radius:var(--r-md);}
+.st-key-topbar [role="radiogroup"] {background:rgba(40,34,41,.045); border-radius:var(--r-md);
+  box-shadow:inset 0 1px 2px rgba(40,34,41,.05);}
+.st-key-topbar label[data-testid="stRadioOption"] {border-color:transparent; border-radius:var(--r-sm);
+  transition:background .18s var(--ease), box-shadow .18s var(--ease), color .18s;}
+.st-key-topbar label[data-testid="stRadioOption"][data-selected="true"] {border-color:transparent;
+  box-shadow:0 1px 2px rgba(40,34,41,.08), 0 2px 8px -2px rgba(40,34,41,.10);}
+.st-key-topbar label[data-testid="stRadioOption"]:not([data-selected="true"]):hover {background:rgba(255,255,255,.6);}
+
+/* hero */
+.zst-hero {margin:3.25rem auto 1.6rem; text-align:center; max-width:820px; animation:zst-rise .6s var(--ease) both;}
+.zst-hero h1 {font-size:clamp(2.1rem, 4.2vw, 3rem); line-height:1.25; letter-spacing:-.025em; font-weight:800;
+  margin:0 0 .85rem;}
+.zst-hero h1 .accent {color:var(--accent);}
+.zst-hero p.lead {margin:0 auto; font-size:1.05rem; color:var(--ink2); max-width:56ch;}
+
+/* search: one elevated command bar */
+.st-key-searchbar {max-width:820px; background:var(--surface); border:1px solid var(--line2); border-radius:16px;
+  padding:6px 6px 6px 4px; box-shadow:var(--sh-lg); transition:box-shadow .25s var(--ease), border-color .25s;
+  animation:zst-rise .6s .06s var(--ease) both;}
+.st-key-searchbar:focus-within {border-color:var(--accent-border);
+  box-shadow:0 0 0 4px rgba(184,40,94,.10), var(--sh-lg);}
+.st-key-searchbar input {border:none !important; background-color:transparent !important; font-size:1.06rem;
+  height:52px; padding-left:44px; background-position:10px center !important;}
+.st-key-searchbar [data-testid="stHorizontalBlock"] {gap:.35rem;}
+.st-key-searchbar [data-testid="stBaseButton-primary"] {min-height:52px; border-radius:12px; border:none;
+  background:linear-gradient(180deg, #c8336b 0%, #b8285e 55%, #a7214f 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 1px 2px rgba(146,27,71,.3), 0 4px 12px -4px rgba(146,27,71,.45);
+  letter-spacing:.02em; transition:transform .15s var(--ease), box-shadow .2s, filter .2s;}
+.st-key-searchbar [data-testid="stBaseButton-primary"]:hover {filter:brightness(1.06); transform:translateY(-1px);
+  background:linear-gradient(180deg, #c8336b 0%, #b8285e 55%, #a7214f 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 2px 4px rgba(146,27,71,.3), 0 8px 18px -6px rgba(146,27,71,.5);}
+.st-key-searchbar [data-testid="stBaseButton-primary"]:active {transform:none; filter:brightness(.97);}
+.st-key-searchbar [data-testid="stAudioInputActionButton"] {border-radius:12px;}
+.zst-searchhelp {max-width:820px; justify-content:center; margin-top:.9rem; color:var(--ink3);
+  animation:zst-fade .8s .15s both;}
+
+/* knowledge base strip */
+.zst-kb {max-width:820px; justify-content:center; background:rgba(255,255,255,.65); border-color:var(--line);
+  border-radius:999px; padding:.55rem 1.1rem; box-shadow:var(--sh-xs); backdrop-filter:blur(6px);
+  animation:zst-fade .8s .2s both;}
+.zst-kb .item + .item {position:relative;}
+
+/* demo cards */
+.stApp .zst-demohead {margin:2.75rem 0 .85rem; font-size:.8rem; letter-spacing:.08em; text-transform:uppercase;
+  color:var(--ink3); font-weight:700; text-align:center;}
+.zst-demo {border-color:var(--line); border-radius:var(--r-lg); box-shadow:var(--sh-sm); padding:1.15rem 1.2rem;
+  transition:transform .22s var(--ease), box-shadow .22s var(--ease), border-color .22s;
+  animation:zst-rise .55s var(--ease) both;}
+[class*="st-key-democard_"]:hover .zst-demo {transform:translateY(-3px); box-shadow:var(--sh-md);
+  border-color:var(--accent-border);}
+.zst-demo .cap .tile {width:26px; height:26px; justify-content:center; border-radius:8px; background:var(--sunken);}
+.zst-demo .cap .tile.conflict {background:var(--old-soft);}
+.zst-demo .cap .tile.quote {background:var(--accent-soft);}
+.zst-demo .cap .tile.actions {background:var(--new-soft);}
+.zst-demo .cap .tile.who {background:var(--person-soft);}
+.zst-demo .q {font-size:1.04rem; letter-spacing:-.005em;}
+.zst-demo:not(.compact)::after {content:"→"; position:absolute; right:1.1rem; bottom:.95rem; color:var(--accent);
+  font-weight:700; opacity:0; transform:translateX(-6px); transition:opacity .2s, transform .22s var(--ease);}
+[class*="st-key-democard_"]:hover .zst-demo::after {opacity:1; transform:none;}
+.zst-demo.compact {border-radius:var(--r-md); box-shadow:var(--sh-xs);}
+.zst-demo.compact .cap .tile {width:20px; height:20px; border-radius:6px;}
+.zst-demo.active {box-shadow:0 0 0 3px rgba(184,40,94,.10), var(--sh-xs);}
+[data-testid="stColumn"]:nth-child(2) .zst-demo {animation-delay:.06s;}
+[data-testid="stColumn"]:nth-child(3) .zst-demo {animation-delay:.12s;}
+[data-testid="stColumn"]:nth-child(4) .zst-demo {animation-delay:.18s;}
+[data-testid="stColumn"]:nth-child(5) .zst-demo {animation-delay:.24s;}
+[class*="st-key-democard_"] {margin-bottom:.35rem;}
+[data-testid="stExpander"] details {border-radius:var(--r-lg); border-color:var(--line); background:var(--surface);
+  box-shadow:var(--sh-xs);}
+
+/* answer surfaces */
+.zst-card, [class*="st-key-zcard_"], .st-key-zchat, .zst-kpis {border-color:var(--line); box-shadow:var(--sh-sm);
+  animation:zst-rise .5s var(--ease) both;}
+.zst-responsehead {animation:zst-rise .45s var(--ease) both;}
+.zst-responsehead h2 {font-size:1.5rem; letter-spacing:-.015em; line-height:1.45;}
+.zst-context span {border-radius:999px; box-shadow:var(--sh-xs);}
+.zst-answercard {padding:1.5rem 1.65rem;}
+.zst-answer {font-size:1.32rem; line-height:1.75; letter-spacing:-.005em;}
+.zst-answer .fact {text-decoration:none; padding:0 .2em; border-radius:5px;
+  background:linear-gradient(180deg, transparent 55%, rgba(184,40,94,.14) 55%);}
+.zst-status {box-shadow:inset 0 0 0 1px currentColor;}
+.zst-status.ok {box-shadow:inset 0 0 0 1px rgba(33,116,90,.22);}
+.zst-status.nf {box-shadow:inset 0 0 0 1px rgba(128,80,11,.22);}
+.zst-status.rs {box-shadow:inset 0 0 0 1px rgba(161,38,54,.22);}
+.zst-cardhead {font-size:.8rem; letter-spacing:.04em; color:var(--ink2);}
+.zst-cardhead .tile {width:26px; height:26px; justify-content:center; border-radius:8px; background:var(--sunken);}
+.zst-cardhead .tile.conflict {background:var(--old-soft);}
+.zst-cardhead .tile.quote {background:var(--accent-soft);}
+.zst-cardhead .tile.actions {background:var(--new-soft);}
+.zst-cardhead .tile.who {background:var(--person-soft);}
+.zst-tl .new .val strong {background:var(--new-soft); padding:0 .3em; border-radius:6px;}
+.zst-tl .node.new::before {box-shadow:0 0 0 4px rgba(33,116,90,.15);}
+.zst-caution {border:1px solid rgba(128,80,11,.14);}
+.av {box-shadow:0 0 0 2px #fff, 0 2px 6px -1px rgba(146,27,71,.35);
+  background:linear-gradient(135deg, #d43a72, #921b47) !important;}
+
+/* KPI strip: the "wow" number */
+.zst-kpis {margin-top:1.75rem; background:linear-gradient(180deg, #fff, #fcfafc);}
+.zst-kpi {padding:1.15rem 1.35rem;}
+.zst-kpi.speed {background:linear-gradient(135deg, rgba(184,40,94,.06), rgba(184,40,94,0) 70%);}
+.zst-kpi.speed .headline {color:var(--accent-ink); letter-spacing:-.02em; font-size:1.65rem;}
+.zst-kpi .val {font-size:1.75rem; letter-spacing:-.02em;}
+.zst-kpi .lbl {letter-spacing:.03em;}
+
+/* sources + trail */
+[class*="st-key-zcard_sources"] [data-testid="stButtonGroup"] button {border-color:var(--line); box-shadow:var(--sh-xs);
+  transition:border-color .18s, background .18s, transform .18s var(--ease);}
+[class*="st-key-zcard_sources"] [data-testid="stButtonGroup"] button:hover {transform:translateX(2px);}
+.zst-trail li:last-child .step {background:linear-gradient(135deg, #d43a72, #921b47);
+  box-shadow:0 0 0 4px rgba(184,40,94,.12);}
+
+/* buttons + chat */
+[data-testid="stBaseButton-secondary"] {border-radius:var(--r-md); box-shadow:var(--sh-xs);
+  transition:border-color .18s, color .18s, box-shadow .18s;}
+[data-testid="stBaseButton-secondary"]:hover {box-shadow:var(--sh-sm);}
+.st-key-zchat_form input {border-radius:var(--r-md); border-color:var(--line2);}
+.st-key-zchat_form input:focus {box-shadow:0 0 0 4px rgba(184,40,94,.10);}
+.st-key-zchat_form [data-testid="stBaseButton-primaryFormSubmit"] {border-radius:var(--r-md);
+  background:linear-gradient(180deg, #c8336b, #a7214f); border:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2), 0 4px 12px -4px rgba(146,27,71,.45);}
+.st-key-zchat_sugg .stButton button {border-radius:999px;}
+.stMain [data-testid="stSpinner"] {border-radius:999px; box-shadow:var(--sh-md); border-color:var(--line);
+  padding:.5rem 1.15rem;}
+
+/* results reveal in reading order: question, answer column top-down, then the side column, then KPIs */
+[class*="st-key-zresult_"] .zst-card, [class*="st-key-zresult_"] [class*="st-key-zcard_"],
+[class*="st-key-zresult_"] .zst-kpis, [class*="st-key-zresult_"] .zst-responsehead {animation:none;}
+[class*="st-key-zresult_"] > [data-testid="stElementContainer"],
+[class*="st-key-zresult_"] [data-testid="stColumn"] > [data-testid="stVerticalBlock"] > * {
+  animation:zst-rise .5s var(--ease) both;}
+[class*="st-key-zresult_"] [data-testid="stColumn"]:nth-child(1) > [data-testid="stVerticalBlock"] > :nth-child(1) {animation-delay:.08s;}
+[class*="st-key-zresult_"] [data-testid="stColumn"]:nth-child(1) > [data-testid="stVerticalBlock"] > :nth-child(2) {animation-delay:.16s;}
+[class*="st-key-zresult_"] [data-testid="stColumn"]:nth-child(1) > [data-testid="stVerticalBlock"] > :nth-child(3) {animation-delay:.26s;}
+[class*="st-key-zresult_"] [data-testid="stColumn"]:nth-child(1) > [data-testid="stVerticalBlock"] > :nth-child(4) {animation-delay:.36s;}
+[class*="st-key-zresult_"] [data-testid="stColumn"]:nth-child(1) > [data-testid="stVerticalBlock"] > :nth-child(5) {animation-delay:.46s;}
+[class*="st-key-zresult_"] [data-testid="stColumn"]:nth-child(1) > [data-testid="stVerticalBlock"] > :nth-child(n+6) {animation-delay:.56s;}
+[class*="st-key-zresult_"] [data-testid="stColumn"]:nth-child(2) > [data-testid="stVerticalBlock"] > :nth-child(1) {animation-delay:.2s;}
+[class*="st-key-zresult_"] [data-testid="stColumn"]:nth-child(2) > [data-testid="stVerticalBlock"] > :nth-child(2) {animation-delay:.32s;}
+[class*="st-key-zresult_"] [data-testid="stColumn"]:nth-child(2) > [data-testid="stVerticalBlock"] > :nth-child(n+3) {animation-delay:.44s;}
+[class*="st-key-zresult_"] > [data-testid="stElementContainer"]:last-child {animation-delay:.62s;}
+
+@media (max-width:800px) {
+  .zst-hero {margin-top:1.75rem;}
+  .zst-kb {border-radius:var(--r-md);}
+}
 </style>
 """
 
@@ -538,8 +712,10 @@ def hero(lang: str) -> None:
     if lang == "ja":
         for term in ("横断検索", "最新情報", "根拠資料", "次のアクション", "画面"):
             lead = lead.replace(term, f'<span class="nobr">{term}</span>')
-    md(f'<div class="zst-hero"><h1>{esc(t("hero_title", lang))}</h1>'
-       f'<p class="lead">{lead}</p></div>')
+    title = esc(t("hero_title", lang))
+    for word in ("ゼロ", "Zero"):
+        title = title.replace(word, f'<span class="accent">{word}</span>', 1)
+    md(f'<div class="zst-hero"><h1>{title}</h1><p class="lead">{lead}</p></div>')
 
 
 def kb_strip(company_name: str, role: str, lang: str, stats: dict) -> None:
@@ -558,6 +734,20 @@ def search_support(lang: str) -> None:
     md(f'<div class="zst-searchhelp"><span>{icon("check", 13)}{esc(t("search_sources", lang))}</span>'
        f'<span>{esc(t("search_keyboard", lang))}</span>'
        f'<span>{icon("mic", 13)}{esc(t("voice_language", lang))}</span></div>')
+
+
+def demo_rows(demos: list[dict]) -> list[tuple[list[float], list[int], list[dict]]]:
+    """Balanced grid rows as (column weights, card slots, cards): never a half-empty trailing row.
+    1-2 cards sit centred; 3-5 share one row; more wrap in equal rows of 3 or 4."""
+    n = len(demos)
+    if n == 1:
+        return [([1, 1, 1], [1], demos)]
+    if n == 2:
+        return [([0.5, 1, 1, 0.5], [1, 2], demos)]
+    if n <= 5:
+        return [([1] * n, list(range(n)), demos)]
+    per = 4 if n % 3 and not n % 4 else 3
+    return [([1] * per, list(range(per)), demos[i:i + per]) for i in range(0, n, per)]
 
 
 def demo_card(item: dict, lang: str, compact: bool, active: bool) -> str:
@@ -819,20 +1009,22 @@ def trail(resp: AnswerResponse, lang: str) -> None:
 
 # ---------------------------------------------------------------------------- whole response
 def response(resp: AnswerResponse, lang: str, nonce: int, draft_fn) -> None:
-    response_context(resp, lang)
-    left, right = st.columns([3, 2], gap="medium")
-    with left:
-        answer_block(resp, lang)
-        speech_controls(resp, lang, nonce)
-        conflicts(resp, lang)
-        decisions(resp, lang)
-        next_actions(resp, lang, nonce, draft_fn)
-        cautions(resp, lang)
-    with right:
-        ask_who(resp, lang)
-        sources(resp, lang, nonce)
-        trail(resp, lang)
-    timing(resp, lang)
+    # keyed per answer so a new answer remounts and replays the staggered reveal (CSS: .st-key-zresult_*)
+    with st.container(key=f"zresult_{nonce}"):
+        response_context(resp, lang)
+        left, right = st.columns([3, 2], gap="medium")
+        with left:
+            answer_block(resp, lang)
+            speech_controls(resp, lang, nonce)
+            conflicts(resp, lang)
+            decisions(resp, lang)
+            next_actions(resp, lang, nonce, draft_fn)
+            cautions(resp, lang)
+        with right:
+            ask_who(resp, lang)
+            sources(resp, lang, nonce)
+            trail(resp, lang)
+        timing(resp, lang)
     chat(resp, lang, nonce)
 
 

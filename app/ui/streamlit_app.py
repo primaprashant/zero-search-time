@@ -186,9 +186,9 @@ if demos:
     with demo_area:
         if not has_answer:
             render.md(f'<h2 class="zst-demohead">{render.esc(t("try_these", lang))}</h2>')
-        n_cols = min(len(demos), 5 if has_answer else 3)
-        for start in range(0, len(demos), n_cols):
-            for col, item in zip(st.columns(n_cols, gap="small"), demos[start:start + n_cols]):
+        for weights, slots, row in render.demo_rows(demos):
+            cols = st.columns(weights, gap="small")
+            for col, item in zip([cols[i] for i in slots], row):
                 with col, st.container(key=f'democard_{item.get("id", item["question"])}'):
                     render.md(render.demo_card(item, lang, compact=has_answer,
                                                active=item["question"] == current_q and item["role"] == role))
