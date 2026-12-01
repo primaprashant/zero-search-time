@@ -159,8 +159,11 @@ def test_guard_not_applied_when_found(use_real_llm, monkeypatch, fake_guard):
     assert answer(Q1, "kakuu", "sales").card.restricted is False
 
 
-def test_no_guard_passthrough():
-    assert card.guard_module() is None
+def test_guard_wired():
+    """D's guard is merged: answer() must find every hook it calls."""
+    g = card.guard_module()
+    assert g is not None
+    assert all(hasattr(g, f) for f in ("count_restricted", "final_check", "filter_hits"))
 
 
 # ---------------------------------------------------------------------------- fake mode + C6

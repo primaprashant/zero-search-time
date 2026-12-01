@@ -1,4 +1,4 @@
-<!-- ONYX_METADATA={"title": "搬入時の連絡先と当日の受入窓口について", "primary_owners": ["中村 彩"], "doc_updated_at": "2026-11-20T10:45:00+09:00", "access": "sales", "doc_type": "mail", "author_role": "顧客"} -->
+<!-- ONYX_METADATA={"title": "搬入時の連絡先と当日の受入窓口について", "primary_owners": ["鈴木 誠"], "doc_updated_at": "2026-11-20T10:45:00+09:00", "access": "sales", "doc_type": "mail", "author_role": "顧客"} -->
 件名: 搬入時の連絡先と当日の受入窓口について
 差出人: 鈴木 誠（青葉データサービス 設備部）
 宛先: 架空商事 山田 太郎様、中村 彩様
