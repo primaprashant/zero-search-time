@@ -98,12 +98,19 @@ def test_auto_falls_back_to_gateway_when_http_is_down(use, monkeypatch):
     assert voice.transport() == "gateway"
 
 
-def test_auto_prefers_direct(use, monkeypatch):
+def test_auto_prefers_direct_and_forwards_stt_language(use, monkeypatch):
     use("auto")
+    calls = []
     monkeypatch.setattr(turn, "health", lambda: {"stt": True, "tts": True})
-    monkeypatch.setattr(turn, "transcribe", lambda w: "direct")
+
+    def transcribe(wav, language=None):
+        calls.append(language)
+        return "direct"
+
+    monkeypatch.setattr(turn, "transcribe", transcribe)
     assert voice.transport() == "direct"
-    assert voice.listen(b"x") == "direct"
+    assert voice.listen(b"x", language="ja") == "direct"
+    assert calls == ["ja"]
 
 
 def test_direct_speak_forwards_answer_language(use, monkeypatch):

@@ -114,17 +114,22 @@ def wav_bytes() -> bytes:
 def test_microphone_is_in_the_question_bar():
     at = run_app()
     mic = at.audio_input(key="voice_input")
-    assert mic.label == "音声で質問"
+    assert mic.label == "日本語の音声で質問"
     assert mic.sample_rate == 16000
 
 
 def test_voice_turn_transcribes_answers_and_speaks(monkeypatch):
     calls = {}
-    monkeypatch.setattr(voice, "listen", lambda wav: "架空商事案件の納期は？")
+
+    def listen(wav, language=None):
+        calls["listen_language"] = language
+        return "架空商事案件の納期は？"
+
+    monkeypatch.setattr(voice, "listen", listen)
     audio = wav_bytes()
 
     def synthesize(text, language=None):
-        calls.update(text=text, language=language)
+        calls.update(text=text, speech_language=language)
         return audio
 
     monkeypatch.setattr(voice, "speak", synthesize)
@@ -134,7 +139,7 @@ def test_voice_turn_transcribes_answers_and_speaks(monkeypatch):
     assert at.text_input(key="question").value == "架空商事案件の納期は？"
     resp = at.session_state["resp"]
     assert resp is not None
-    assert calls == {"text": resp.card.answer, "language": resp.lang}
+    assert calls == {"listen_language": "ja", "text": resp.card.answer, "speech_language": "ja"}
     assert at.session_state["speech_audio"] == audio
     assert at.session_state["speech_autoplay"] is False  # only the initial player run autoplayed
 
@@ -155,8 +160,23 @@ def test_listen_button_synthesizes_only_main_answer(monkeypatch):
     assert at.session_state["speech_audio"] == audio
 
 
+def test_non_japanese_voice_turn_never_calls_tts(monkeypatch):
+    monkeypatch.setattr(voice, "listen", lambda wav, language=None: "What is the delivery date?")
+
+    def must_not_speak(*args, **kwargs):
+        raise AssertionError("English answers must not reach the Japanese-only TTS service")
+
+    monkeypatch.setattr(voice, "speak", must_not_speak)
+    at = run_app()
+    at.audio_input(key="voice_input").upload("question.wav", b"RIFF test", "audio/wav").run()
+    assert not at.exception, at.exception
+    assert at.session_state["resp"].lang == "en"
+    assert at.session_state["speech_audio"] is None
+    assert not any(b.key == f"listen_{at.session_state['nonce']}" for b in at.button)
+
+
 def test_empty_voice_recording_keeps_typed_question(monkeypatch):
-    monkeypatch.setattr(voice, "listen", lambda wav: "")
+    monkeypatch.setattr(voice, "listen", lambda wav, language=None: "")
     at = run_app()
     at.session_state["question"] = "入力した質問"
     at.audio_input(key="voice_input").upload("question.wav", b"RIFF test", "audio/wav").run()
@@ -168,12 +188,12 @@ def test_empty_voice_recording_keeps_typed_question(monkeypatch):
 
 def test_new_voice_turn_stops_previous_playback(monkeypatch):
     monkeypatch.setattr(voice, "speak", lambda text, language=None: wav_bytes())
-    monkeypatch.setattr(voice, "listen", lambda wav: "架空商事案件の納期は？")
+    monkeypatch.setattr(voice, "listen", lambda wav, language=None: "架空商事案件の納期は？")
     at = run_app()
     at.audio_input(key="voice_input").upload("first.wav", b"RIFF first", "audio/wav").run()
     assert at.session_state["speech_audio"] is not None
 
-    def unavailable(wav):
+    def unavailable(*args, **kwargs):
         raise voice.VoiceError("server unavailable")
 
     monkeypatch.setattr(voice, "listen", unavailable)

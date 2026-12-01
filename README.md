@@ -126,6 +126,8 @@ Start the voice services described in [voice/README.md](voice/README.md). With `
 Streamlit uses direct HTTP when STT/TTS are reachable and otherwise connects to `VOICE_GATEWAY_URL`. When Streamlit runs
 on a different PC, set that URL to `ws://<voice-host-ip>:8765` and run the gateway with `--brain app`; no direct access to
 ports 8178/8082 is needed. All settings are in `.env.example`. No voice server is needed for text search.
+Voice input and output are **Japanese-only**. English text search and chat are unchanged, but non-Japanese answers do not
+have a Listen button. Configure the gateway for Japanese as well, since its protocol uses the server-side language.
 
 - Use the **microphone beside the question field** to dictate a question. Its transcript goes through the same answer
   pipeline and the main answer is played back. Recording again starts a new turn.

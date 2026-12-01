@@ -32,6 +32,7 @@ _PATHS = {
     "shield":   '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="m9 12 2 2 4-4"/>',
     "database": '<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
     "sparkle":  '<path d="M12 3c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7z"/>',
+    "mic":      '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/>',
 }
 CAP_ICONS = {"conflict": "history", "quote": "quote", "actions": "tasks", "who": "users", "lock": "lock"}
 
@@ -592,7 +593,8 @@ def kb_strip(company_name: str, role: str, lang: str, stats: dict) -> None:
 
 def search_support(lang: str) -> None:
     md(f'<div class="zst-searchhelp"><span>{icon("check", 13)}{esc(t("search_sources", lang))}</span>'
-       f'<span>{icon("arrow", 13)}{esc(t("search_keyboard", lang))}</span></div>')
+       f'<span>{icon("arrow", 13)}{esc(t("search_keyboard", lang))}</span>'
+       f'<span>{icon("mic", 13)}{esc(t("voice_language", lang))}</span></div>')
 
 
 def demo_card(item: dict, lang: str, compact: bool, active: bool) -> str:
@@ -659,11 +661,13 @@ def clear_speech() -> None:
 
 
 def create_speech(resp: AnswerResponse, lang: str, nonce: int) -> None:
-    """Prepare only the answer text for playback; never read citations or private source text."""
+    """Prepare Japanese answer audio only; never read citations or private source text."""
     clear_speech()
+    if resp.lang != "ja":
+        return
     try:
         with st.spinner(t("speech_preparing", lang)):
-            audio = voice.speak(resp.card.answer, language=resp.lang)
+            audio = voice.speak(resp.card.answer, language="ja")
     except voice.VoiceError:
         st.session_state.speech_error = t("voice_unavailable", lang)
     else:
@@ -672,7 +676,9 @@ def create_speech(resp: AnswerResponse, lang: str, nonce: int) -> None:
 
 
 def speech_controls(resp: AnswerResponse, lang: str, nonce: int) -> None:
-    """User-initiated playback with native pause/seek and an explicit stop control."""
+    """User-initiated Japanese playback with native pause/seek and an explicit stop control."""
+    if resp.lang != "ja":
+        return
     if st.button(t("listen", lang), icon=":material/volume_up:", key=f"listen_{nonce}"):
         create_speech(resp, lang, nonce)
     if st.session_state.speech_error:

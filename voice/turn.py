@@ -45,10 +45,13 @@ def transport() -> str:
         return _auto_cache[1]
 
 
-def listen(wav: bytes, timeout: float = 20.0) -> str:
-    """Transcribe a WAV recording. Returns "" if nothing was heard."""
+def listen(wav: bytes, timeout: float = 20.0, language: str | None = None) -> str:
+    """Transcribe a WAV recording. Returns "" if nothing was heard.
+
+    Direct STT uses `language` when given; the gateway uses its server-side language setting.
+    """
     if transport() == "direct":
-        return transcribe(wav)
+        return transcribe(wav, language=language)
     pcm = pcm16_mono(wav, GATEWAY_IN_RATE)
     with Gateway() as gw:
         gw.ptt_start()
