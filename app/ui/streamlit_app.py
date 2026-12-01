@@ -132,7 +132,7 @@ if ss.voice_pending:
         if transcript:
             ss.question = transcript
             ss.pending = True
-            ss.speak_after_answer = True
+            ss.speak_after_answer = voice.transport() != "aiand"   # ai& mode: no text-to-speech
         else:
             ss.voice_error = t("voice_empty", lang)
 

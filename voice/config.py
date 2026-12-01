@@ -14,7 +14,8 @@ class Settings:
     VOICE_TTS_VOICE: str = "ono_anna"
     VOICE_GATEWAY_URL: str = "ws://127.0.0.1:8765"
     VOICE_LANGUAGE: str = "ja"
-    VOICE_TRANSPORT: str = "auto"      # auto | direct | gateway (see voice/turn.py)
+    VOICE_TRANSPORT: str = "auto"      # auto | direct | gateway | aiand (STT only; see voice/turn.py)
+    VOICE_AIAND_STT_MODEL: str = "nvidia/nvidia-nemotron-3.5-transcribe-30b-a4b"
 
 
 def _load() -> Settings:

@@ -30,13 +30,13 @@ _auto_cache: tuple[float, str] | None = None
 
 
 def transport() -> str:
-    """The transport listen()/speak() will use: 'direct' or 'gateway'."""
+    """The transport listen()/speak() will use: 'direct', 'gateway' or 'aiand' (STT only)."""
     global _auto_cache
     mode = config.settings.VOICE_TRANSPORT.lower()
-    if mode in ("direct", "gateway"):
+    if mode in ("direct", "gateway", "aiand"):
         return mode
     if mode != "auto":
-        raise VoiceError(f"VOICE_TRANSPORT must be auto, direct or gateway, not {mode!r}")
+        raise VoiceError(f"VOICE_TRANSPORT must be auto, direct, gateway or aiand, not {mode!r}")
     with _auto_lock:
         now = time.monotonic()
         if _auto_cache is None or now - _auto_cache[0] > _AUTO_TTL_S:
@@ -50,7 +50,10 @@ def listen(wav: bytes, timeout: float = 20.0, language: str | None = None) -> st
 
     Direct STT uses `language` when given; the gateway uses its server-side language setting.
     """
-    if transport() == "direct":
+    mode = transport()
+    if mode == "aiand":
+        return transcribe_aiand(wav, timeout=timeout)
+    if mode == "direct":
         return transcribe(wav, language=language)
     pcm = pcm16_mono(wav, GATEWAY_IN_RATE)
     with Gateway() as gw:
@@ -66,12 +69,38 @@ def listen(wav: bytes, timeout: float = 20.0, language: str | None = None) -> st
     raise VoiceError(f"gateway: no transcript within {timeout:.0f} s")
 
 
+AIAND_STT_PROMPT = ("言語: 日本語。音声を日本語（漢字・かな）でそのまま文字起こししてください。"
+                    "社内の業務用語の例: 納期、保守契約、議事録、仕様書、提案書、定例会議、決定事項、"
+                    "次のアクション、電源要件、値引き率、架空商事。")
+
+
+def transcribe_aiand(wav: bytes, timeout: float = 20.0) -> str:
+    """STT on the ai& endpoint (VOICE_AIAND_STT_MODEL), sent as input_audio over chat completions."""
+    import base64
+
+    import openai
+
+    from app.decision import llm
+    try:
+        r = llm.client().chat.completions.create(
+            model=config.settings.VOICE_AIAND_STT_MODEL, timeout=timeout,
+            messages=[{"role": "system", "content": AIAND_STT_PROMPT},
+                      {"role": "user", "content": [{"type": "input_audio", "input_audio": {
+                "data": base64.b64encode(wav).decode(), "format": "wav"}}]}])
+    except (openai.APIError, llm.LLMError) as e:
+        raise VoiceError(f"ai& STT: {e}") from e
+    return (r.choices[0].message.content or "").strip().rstrip("、。,. ")
+
+
 def speak(text: str, timeout: float = 20.0, language: str | None = None) -> bytes:
     """Synthesize `text` and return one WAV (PCM16 mono 24 kHz).
 
     Direct TTS uses `language` when given; the gateway uses its server-side language setting.
     """
-    if transport() == "direct":
+    mode = transport()
+    if mode == "aiand":
+        raise VoiceError("text-to-speech is off (VOICE_TRANSPORT=aiand is speech-to-text only)")
+    if mode == "direct":
         return synthesize_wav(text, language=language)
     pcm = bytearray()
     with Gateway() as gw:
